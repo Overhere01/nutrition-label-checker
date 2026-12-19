@@ -277,3 +277,23 @@ certificate to install.
   certificate valid by name and address with the authority, refused without it; photos refused
   before pairing; wrong code refused; right code accepted once; paired photo read correctly.
   Not verified on an actual phone.
+
+## Browser-only version on GitHub Pages (2026-12-18)
+
+`npm run build:pages` (vite build --mode pages) makes a version with no server: photos are read in
+the browser by the same readLabel pipeline, with Tesseract compiled to WebAssembly in place of
+Apple Vision. A GitHub Actions workflow deploys it to Pages on every push to main.
+- Nothing leaves the visitor's device, and the page fetches nothing from other sites: Tesseract's
+  worker, engine and English model are copied into the build (pwa/tesseract.ts) instead of loading
+  from a CDN. Checked in the browser: every request, including the reader's worker, went to the
+  site itself.
+- The first photo downloads about 7 MB (one of three engine builds, by browser support, plus the
+  model); the service worker keeps them, so reading works offline afterwards.
+- All paths are relative, so the same service worker and manifest work at / (Mac server) and
+  under /nutrition-label-checker/ (Pages).
+- Accuracy: the synthetic cereal panel read 12/12 correctly. A blurry real bread photo read 9/12
+  values in 14 s, with three wrong (calories 701 for 70, carbohydrate 145 for 14, fat 0 for 0.5);
+  every wrong value was marked low and the two marked high were right, and the consistency check
+  flagged two problems. The page says the reader is less accurate and asks to check every value.
+- The image clean-up runs on the page's main thread, so the page can pause for some seconds on a
+  blurry photo; moving it to a worker would fix that.

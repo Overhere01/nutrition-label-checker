@@ -18,7 +18,9 @@
     "app": "vite build --logLevel warn && tsx server/start.ts",
     "app:dev": "APP_DEV=1 tsx server/start.ts",
     "icons": "tsx eval/generate/icons.ts",
-    "app:phone": "vite build --logLevel warn && PHONE=1 tsx server/start.ts"
+    "app:phone": "vite build --logLevel warn && PHONE=1 tsx server/start.ts",
+    "build:pages": "vite build --mode pages",
+    "preview:pages": "vite build --mode pages --logLevel warn && vite preview --mode pages --port 4173 --strictPort"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -4,6 +4,10 @@ Reads a photo of a US Nutrition Facts panel and checks the numbers against simpl
 rules: the 10:1 carbohydrate-to-fiber rule for grain products, a daily added-sugar
 budget, and the share of daily calories per serving.
 
+**Try it in your browser:** https://overhere01.github.io/nutrition-label-checker/ — photos are
+read on your device and never uploaded. That version uses Tesseract in the browser, which misses
+more values than the Mac version below, so check every value marked *check* or *low*.
+
 ## Run the app
 
 ```bash
@@ -70,6 +74,7 @@ npm run typecheck # strict TypeScript
 npm run samples   # regenerate public/samples/
 npm run app:dev   # the app with live reload (no service worker)
 npm run dev       # Vite dev server, page only (no photo reading)
+npm run preview:pages  # the browser-only GitHub Pages build, at http://localhost:4173/nutrition-label-checker/
 ```
 
 ## Data and license

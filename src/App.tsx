@@ -6,6 +6,12 @@ import { useInstallPrompt } from './app/install';
 import type { NutrientField, NutritionFacts } from './rules';
 import './app/app.css';
 
+/** The GitHub Pages build reads photos in the browser (src/app/browserReader.ts); the Mac build asks the local server. */
+const IN_BROWSER = import.meta.env.VITE_READER === 'browser';
+const readWithReader = IN_BROWSER
+  ? async (file: Blob) => (await import('./app/browserReader')).readPhotoInBrowser(file)
+  : readPhoto;
+
 /** Rows of the values table, in label order. */
 const ROWS: { field: NutrientField; label: string; unit: string; indent?: boolean }[] = [
   { field: 'servingSizeGrams', label: 'Serving size', unit: 'g' },
@@ -47,6 +53,7 @@ export function App() {
 
   /** Asks the local server whether it can read photos; again whenever the network or the window comes back. */
   const checkServer = useCallback(() => {
+    if (IN_BROWSER) return; // no server: the browser is the reader
     health()
       .then((h) => {
         setServerDown(false);
@@ -73,11 +80,11 @@ export function App() {
     });
     setStatus({ kind: 'reading' });
     try {
-      const result = await readPhoto(file);
+      const result = await readWithReader(file);
       setValues(Object.fromEntries(ROWS.map((r) => [r.field, numberText(result.facts[r.field])])));
       setStatus({ kind: 'done', read: result });
     } catch (err) {
-      const unreachable = err instanceof TypeError; // fetch could not connect at all
+      const unreachable = !IN_BROWSER && err instanceof TypeError; // fetch could not connect at all
       if (unreachable) setServerDown(true);
       setStatus({
         kind: 'error',
@@ -123,7 +130,12 @@ export function App() {
         </div>
         <p className="lede">Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories.</p>
         <p className="engine" aria-live="polite">
-          {serverDown ? (
+          {IN_BROWSER ? (
+            <>
+              Photos are read in your browser and never leave this device. The first photo downloads the reader (about
+              7&nbsp;MB, once). This reader is less accurate than the Mac version, so check every value against the label.
+            </>
+          ) : serverDown ? (
             <span className="bad-text">
               Can't reach the photo reader, so photos can't be read right now. Typing values in still works. To read
               photos, run <code>npm run app</code> on your Mac.
@@ -227,7 +239,7 @@ function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string 
             type="button"
             className="link"
             disabled={reading || disabled}
-            onClick={async () => onFile(await (await fetch(`/samples/${s.id}.png`)).blob())}
+            onClick={async () => onFile(await (await fetch(`${import.meta.env.BASE_URL}samples/${s.id}.png`)).blob())}
           >
             {s.label}
           </button>

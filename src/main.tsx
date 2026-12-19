@@ -14,6 +14,6 @@ createRoot(root).render(
 // Offline support and install (see pwa/). Only in a build: the dev server's files change constantly.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err: unknown) => console.warn('Service worker not registered:', err));
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((err: unknown) => console.warn('Service worker not registered:', err));
   });
 }
