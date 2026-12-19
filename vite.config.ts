@@ -12,6 +12,7 @@ import { tesseractFiles } from './pwa/tesseract.ts';
 export default defineConfig(({ mode }) => ({
   base: mode === 'pages' ? (process.env.PAGES_BASE ?? '/nutrition-label-checker/') : '/',
   build: { outDir: mode === 'pages' ? 'dist-pages' : 'dist' },
+  worker: { format: 'es' }, // the reader's pipeline worker (src/app/readerWorker.ts) is an ES module
   plugins: [react(), serviceWorker(), ...(mode === 'pages' ? [tesseractFiles()] : [])],
   test: {
     include: ['src/**/*.test.ts', 'eval/**/*.test.ts', 'server/**/*.test.ts'],

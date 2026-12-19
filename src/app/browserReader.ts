@@ -3,6 +3,9 @@
  * readLabel pipeline as the Mac server, with Tesseract compiled to WebAssembly instead of Apple
  * Vision. Photos never leave the device: everything here runs in the page.
  *
+ * The image clean-up and parsing run in a worker (readerWorker.ts) so the page stays responsive;
+ * the worker hands each OCR pass back here for Tesseract, which runs in a worker of its own.
+ *
  * Tesseract's files (worker, engine, English model) are copied into the build under tesseract/
  * (pwa/tesseract.ts), so the page fetches nothing from other sites. They're downloaded on the first
  * read (about 7 MB) and cached for offline use.
@@ -11,8 +14,9 @@
  * page asks people to check every value.
  */
 import type { Pixels } from '../image/filters';
-import { readLabel, type Recognize } from '../ocr/pipeline';
+import type { ReadLabelResult } from '../ocr/pipeline';
 import type { ReadResponse } from './api';
+import type { FromWorker, ToWorker } from './readerWorker';
 
 /** Same long edge as the server and the evals. */
 const MAX_EDGE = 2000;
@@ -41,22 +45,69 @@ function tesseract(): Promise<TesseractWorker> {
   return workerPromise;
 }
 
-const recognize: Recognize = async (image) => {
+async function recognize(image: Pixels): Promise<string> {
   const worker = await tesseract();
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
-  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+  // The pixels arrived as a fresh copy from the pipeline worker, so they can be used directly.
+  canvas.getContext('2d')!.putImageData(new ImageData(image.data as Uint8ClampedArray<ArrayBuffer>, image.width, image.height), 0, 0);
   const { data } = await worker.recognize(canvas);
   return data.text;
-};
+}
+
+let pipeline: Worker | null = null;
+const pendingReads = new Map<number, { resolve: (r: ReadLabelResult) => void; reject: (e: Error) => void }>();
+let nextReadId = 1;
+
+/** The pipeline worker, started on first use; it asks this page to OCR each pass. */
+function pipelineWorker(): Worker {
+  if (pipeline) return pipeline;
+  const worker = new Worker(new URL('./readerWorker.ts', import.meta.url), { type: 'module', name: 'label-reader' });
+  const send = (message: ToWorker) => worker.postMessage(message);
+  worker.onmessage = (event: MessageEvent<FromWorker>) => {
+    const msg = event.data;
+    if (msg.type === 'ocr') {
+      recognize(msg.image).then(
+        (text) => send({ type: 'ocr-result', id: msg.id, text }),
+        (err: unknown) => send({ type: 'ocr-error', id: msg.id, message: (err as Error).message }),
+      );
+      return;
+    }
+    const waiting = pendingReads.get(msg.id);
+    pendingReads.delete(msg.id);
+    if (msg.type === 'done') waiting?.resolve(msg.result);
+    else waiting?.reject(new Error(msg.message));
+  };
+  worker.onerror = (event) => {
+    event.preventDefault();
+    const error = new Error(`The photo reader stopped unexpectedly${event.message ? ` (${event.message})` : ''}. Try again.`);
+    for (const waiting of pendingReads.values()) waiting.reject(error);
+    pendingReads.clear();
+    worker.terminate();
+    pipeline = null; // a fresh worker next time
+  };
+  pipeline = worker;
+  return worker;
+}
+
+function readInWorker(pixels: Pixels): Promise<ReadLabelResult> {
+  const id = nextReadId++;
+  const worker = pipelineWorker();
+  return new Promise((resolve, reject) => {
+    pendingReads.set(id, { resolve, reject });
+    const message: ToWorker = { type: 'read', id, pixels };
+    worker.postMessage(message, [pixels.data.buffer]); // handed over, not copied
+  });
+}
 
 export async function readPhotoInBrowser(file: Blob): Promise<ReadResponse> {
   const pixels = await decode(file);
+  const { width, height } = pixels;
   await tesseract(); // download and start the reader before the clock starts
   const t0 = performance.now();
-  const result = await readLabel(pixels, recognize);
-  return { ...result, engine: 'tesseract-browser', ms: Math.round(performance.now() - t0), width: pixels.width, height: pixels.height };
+  const result = await readInWorker(pixels);
+  return { ...result, engine: 'tesseract-browser', ms: Math.round(performance.now() - t0), width, height };
 }
 
 async function decode(file: Blob): Promise<Pixels> {

@@ -295,5 +295,8 @@ Apple Vision. A GitHub Actions workflow deploys it to Pages on every push to mai
   values in 14 s, with three wrong (calories 701 for 70, carbohydrate 145 for 14, fat 0 for 0.5);
   every wrong value was marked low and the two marked high were right, and the consistency check
   flagged two problems. The page says the reader is less accurate and asks to check every value.
-- The image clean-up runs on the page's main thread, so the page can pause for some seconds on a
-  blurry photo; moving it to a worker would fix that.
+- The read pipeline (blur estimate, sharpening, deconvolution, tiling, parsing) runs in a worker
+  (src/app/readerWorker.ts), so the page stays responsive. The worker hands each OCR pass back to
+  the page, which passes it to Tesseract's own worker; that avoids starting a worker from a worker,
+  which not every browser supports. On the blurry bread photo the longest freeze went from
+  1,980 ms to 8 ms (10 long tasks, 2.9 s blocked → none), with identical values and time.
