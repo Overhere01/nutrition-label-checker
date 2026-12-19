@@ -1,0 +1,60 @@
+[
+  {
+    "id": "cereal-clean",
+    "image": "cereal-clean.png",
+    "truth": "cereal-clean.json",
+    "degradations": []
+  },
+  {
+    "id": "cereal-glare",
+    "image": "cereal-glare.png",
+    "truth": "cereal-glare.json",
+    "degradations": [
+      "glare"
+    ]
+  },
+  {
+    "id": "bread-skew",
+    "image": "bread-skew.png",
+    "truth": "bread-skew.json",
+    "degradations": [
+      "skew"
+    ]
+  },
+  {
+    "id": "yogurt-blur",
+    "image": "yogurt-blur.png",
+    "truth": "yogurt-blur.json",
+    "degradations": [
+      "blur"
+    ]
+  },
+  {
+    "id": "granola-low-light",
+    "image": "granola-low-light.png",
+    "truth": "granola-low-light.json",
+    "degradations": [
+      "lowLight"
+    ]
+  },
+  {
+    "id": "cereal-curve",
+    "image": "cereal-curve.png",
+    "truth": "cereal-curve.json",
+    "degradations": [
+      "curve"
+    ]
+  },
+  {
+    "id": "bread-everything",
+    "image": "bread-everything.png",
+    "truth": "bread-everything.json",
+    "degradations": [
+      "curve",
+      "skew",
+      "glare",
+      "lowLight",
+      "blur"
+    ]
+  }
+]

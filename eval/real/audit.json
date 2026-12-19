@@ -1,0 +1,529 @@
+{
+  "about": "Hand audit of the Open Food Facts ground truth, made 2026-12-18 by checking every product with a wrong value against its photo. 'data': OFF disagrees with the photo, so the photo's value is the truth. 'convention': the label says 'less than X'; this project records X/2, OFF records X. 'exclude': the photo can't be read by anyone. OCR errors need no entry: the OFF value was right.",
+  "corrections": {
+    "0073472001202": {
+      "verdict": "data",
+      "note": "OFF values are for 2 slices; the photo is per 1 slice (34 g)",
+      "facts": {
+        "calories": 80,
+        "totalFatG": 0.5,
+        "sodiumMg": 75,
+        "totalCarbohydrateG": 15,
+        "dietaryFiberG": 3,
+        "proteinG": 4,
+        "servingSizeGrams": 34
+      }
+    },
+    "0898999010007": {
+      "verdict": "data",
+      "note": "OFF values are per container; the photo's first column is per 8 fl oz serving",
+      "facts": {
+        "calories": 45,
+        "sodiumMg": 105,
+        "totalCarbohydrateG": 11,
+        "totalSugarsG": 11,
+        "addedSugarsG": 1
+      }
+    },
+    "0009800895007": {
+      "verdict": "data",
+      "note": "OFF has 0 g fat and protein; photo says 11 g and 2 g. Cholesterol '<5mg'",
+      "facts": {
+        "totalFatG": 11,
+        "proteinG": 2,
+        "cholesterolMg": 2.5
+      }
+    },
+    "0811620020633": {
+      "verdict": "data",
+      "note": "OFF cholesterol 145 mg and sodium 1080 mg; photo says 35 mg and 260 mg",
+      "facts": {
+        "cholesterolMg": 35,
+        "sodiumMg": 260
+      }
+    },
+    "0096619483556": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 60,
+        "totalSugarsG": 3
+      }
+    },
+    "0013764027138": {
+      "verdict": "data",
+      "facts": {
+        "totalCarbohydrateG": 13
+      }
+    },
+    "0049000042566": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 40
+      }
+    },
+    "0096619032938": {
+      "verdict": "data",
+      "facts": {
+        "totalSugarsG": 17
+      }
+    },
+    "0811620021951": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 260
+      }
+    },
+    "0013764027756": {
+      "verdict": "data",
+      "facts": {
+        "dietaryFiberG": 5,
+        "totalSugarsG": 5,
+        "proteinG": 5
+      }
+    },
+    "0810589032312": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 6
+      }
+    },
+    "0857777004232": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 0
+      }
+    },
+    "0819562022791": {
+      "verdict": "data",
+      "facts": {
+        "saturatedFatG": 5,
+        "dietaryFiberG": 3
+      }
+    },
+    "0028400090858": {
+      "verdict": "data",
+      "note": "sodium 170 mg on the photo; sugars 'less than 1g'",
+      "facts": {
+        "sodiumMg": 170,
+        "totalSugarsG": 0.5
+      }
+    },
+    "0072250037068": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0028400040112": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0048001213487": {
+      "verdict": "convention",
+      "facts": {
+        "cholesterolMg": 2.5
+      }
+    },
+    "0628678617803": {
+      "verdict": "data",
+      "note": "photo says Carbohydrate 21 g",
+      "facts": {
+        "totalCarbohydrateG": 21
+      }
+    },
+    "0811620021968": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 260
+      }
+    },
+    "0818290018571": {
+      "verdict": "data",
+      "facts": {
+        "totalCarbohydrateG": 6
+      }
+    },
+    "0747479000079": {
+      "verdict": "data",
+      "note": "added sugars 0 g on the photo; fat 80 is an OCR error",
+      "facts": {
+        "addedSugarsG": 0
+      }
+    },
+    "0767707001678": {
+      "verdict": "data",
+      "note": "OFF values are for 2 tbsp; the photo is per 1 tbsp (14 g)",
+      "facts": {
+        "calories": 100,
+        "totalFatG": 11,
+        "cholesterolMg": 30,
+        "servingSizeGrams": 14
+      }
+    },
+    "0850004554029": {
+      "verdict": "data",
+      "facts": {
+        "calories": 170
+      }
+    },
+    "0850251004940": {
+      "verdict": "data",
+      "facts": {
+        "proteinG": 2,
+        "totalSugarsG": 0.5
+      },
+      "note": ""
+    },
+    "0078742351865": {
+      "verdict": "data",
+      "facts": {
+        "calories": 160,
+        "sodiumMg": 130,
+        "totalCarbohydrateG": 13
+      }
+    },
+    "0016000507661": {
+      "verdict": "data",
+      "note": "cholesterol '< 5mg'",
+      "facts": {
+        "calories": 200,
+        "sodiumMg": 160,
+        "cholesterolMg": 2.5
+      }
+    },
+    "0034000400126": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 2
+      }
+    },
+    "0070162958709": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 2
+      }
+    },
+    "0196633939791": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 8
+      }
+    },
+    "0850068582013": {
+      "verdict": "data",
+      "note": "the photo's values differ throughout (another flavor or a reformulation)",
+      "facts": {
+        "totalFatG": 9,
+        "saturatedFatG": 4,
+        "sodiumMg": 390,
+        "totalCarbohydrateG": 32,
+        "dietaryFiberG": 2,
+        "totalSugarsG": 12,
+        "addedSugarsG": 11,
+        "proteinG": 20
+      }
+    },
+    "0851769007003": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 140,
+        "totalCarbohydrateG": 17,
+        "totalSugarsG": 0
+      }
+    },
+    "0850000429260": {
+      "verdict": "data",
+      "note": "fiber 100 is an OCR error",
+      "facts": {
+        "addedSugarsG": 0
+      }
+    },
+    "0024100106851": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 200,
+        "totalCarbohydrateG": 18
+      }
+    },
+    "0687456211091": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 5
+      }
+    },
+    "0038000265013": {
+      "verdict": "data",
+      "note": "protein '<1g'",
+      "facts": {
+        "saturatedFatG": 0.5,
+        "sodiumMg": 105,
+        "totalSugarsG": 8,
+        "proteinG": 0.5
+      }
+    },
+    "0028400247245": {
+      "verdict": "data",
+      "note": "serving size 225 is an OCR error",
+      "facts": {
+        "calories": 130
+      }
+    },
+    "0028400763035": {
+      "verdict": "data",
+      "facts": {
+        "dietaryFiberG": 2
+      }
+    },
+    "0037600106740": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 2
+      }
+    },
+    "0748404287947": {
+      "verdict": "data",
+      "note": "two columns: per cup (150 g) and per pouch; the serving size is 1 pouch, so the pouch column is right and the parser took the cup column. OFF fiber and protein disagree with the photo's pouch column",
+      "facts": {
+        "dietaryFiberG": 8,
+        "proteinG": 10
+      }
+    },
+    "0850000429093": {
+      "verdict": "data",
+      "facts": {
+        "totalSugarsG": 1
+      }
+    },
+    "0687456221045": {
+      "verdict": "data",
+      "note": "saturated fat 19 is an OCR error",
+      "facts": {
+        "sodiumMg": 5,
+        "totalSugarsG": 6
+      }
+    },
+    "0058449890072": {
+      "verdict": "data",
+      "note": "OFF values are for a larger serving; the photo is per 3/4 cup (55 g)",
+      "facts": {
+        "calories": 260,
+        "saturatedFatG": 1.5,
+        "sodiumMg": 45,
+        "dietaryFiberG": 5,
+        "servingSizeGrams": 55
+      }
+    },
+    "0096619053988": {
+      "verdict": "data",
+      "note": "OFF calories 16500",
+      "facts": {
+        "calories": 45,
+        "totalCarbohydrateG": 11,
+        "totalSugarsG": 7
+      }
+    },
+    "0014100085478": {
+      "verdict": "data",
+      "note": "fiber '<1g'",
+      "facts": {
+        "cholesterolMg": 10,
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0018627115991": {
+      "verdict": "data",
+      "facts": {
+        "dietaryFiberG": 6
+      }
+    },
+    "0071146008274": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 0
+      }
+    },
+    "0852261007171": {
+      "verdict": "data",
+      "facts": {
+        "totalFatG": 9,
+        "saturatedFatG": 2.5,
+        "totalCarbohydrateG": 24,
+        "totalSugarsG": 12
+      }
+    },
+    "0044000031114": {
+      "verdict": "data",
+      "note": "sugars 10 and protein 5 are OCR errors",
+      "facts": {
+        "saturatedFatG": 1.5
+      }
+    },
+    "0722252100900": {
+      "verdict": "data",
+      "note": "OFF added sugars 1090",
+      "facts": {
+        "addedSugarsG": 16
+      }
+    },
+    "0889392000313": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 5,
+        "totalCarbohydrateG": 0
+      }
+    },
+    "0038778610404": {
+      "verdict": "data",
+      "facts": {
+        "totalCarbohydrateG": 17,
+        "totalSugarsG": 17
+      }
+    },
+    "0071757055919": {
+      "verdict": "data",
+      "facts": {
+        "calories": 450
+      }
+    },
+    "0705599019630": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 9
+      }
+    },
+    "0829696001005": {
+      "verdict": "data",
+      "note": "OFF values are for the whole 5 oz can; the photo is per 3 oz (85 g)",
+      "facts": {
+        "calories": 100,
+        "totalFatG": 2.5,
+        "saturatedFatG": 1,
+        "cholesterolMg": 20,
+        "sodiumMg": 200,
+        "proteinG": 21,
+        "servingSizeGrams": 85
+      }
+    },
+    "0850049384674": {
+      "verdict": "data",
+      "facts": {
+        "addedSugarsG": 0
+      }
+    },
+    "0853479006895": {
+      "verdict": "data",
+      "note": "sugars '<1g'",
+      "facts": {
+        "totalFatG": 2,
+        "totalSugarsG": 0.5
+      }
+    },
+    "0014113910712": {
+      "verdict": "data",
+      "facts": {
+        "totalSugarsG": 2
+      }
+    },
+    "0037466016450": {
+      "verdict": "data",
+      "facts": {
+        "sodiumMg": 5
+      }
+    },
+    "0748927059113": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0818290017710": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0813636023356": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0044000031138": {
+      "verdict": "convention",
+      "facts": {
+        "proteinG": 0.5
+      }
+    },
+    "0025293001497": {
+      "verdict": "convention",
+      "facts": {
+        "totalCarbohydrateG": 0.5
+      }
+    },
+    "0041570056707": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0072250020756": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0879890002995": {
+      "verdict": "convention",
+      "facts": {
+        "totalSugarsG": 0.5
+      }
+    },
+    "0041570054130": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0044000060237": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0028400090896": {
+      "verdict": "convention",
+      "facts": {
+        "totalSugarsG": 0.5
+      }
+    },
+    "0014100075233": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0092227741408": {
+      "verdict": "convention",
+      "facts": {
+        "dietaryFiberG": 0.5
+      }
+    },
+    "0058449271499": {
+      "verdict": "data",
+      "note": "snack and bowl columns; the serving (2/3 cup) is the bowl column, which says sodium 40 mg and carbohydrate 36 g",
+      "facts": {
+        "sodiumMg": 40,
+        "totalCarbohydrateG": 36
+      }
+    }
+  },
+  "exclude": {
+    "0856584004183": "photo is a thin sideways strip; no value is legible",
+    "0044000004637": "photo shows s'mores instructions, not the nutrition panel",
+    "0857273008666": "Supplement Facts panel, not Nutrition Facts; it doesn't list the fields OFF fills with 0",
+    "0748927065404": "not a label photo: a generated nutrition card from a diet app",
+    "0846548086256": "torn, sideways bilingual pouch; most values not legible"
+  }
+}

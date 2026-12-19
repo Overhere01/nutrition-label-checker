@@ -1,0 +1,279 @@
+# Decisions and assumptions (milestone 1)
+
+Written without a product brief, so each of these is a guess to confirm.
+
+## Rules
+
+- **10:1 grain check**: total carbohydrate ÷ dietary fiber ≤ 10 passes (10:1 exactly passes).
+  The caller says whether the product is a grain product; there is no detection yet.
+  Zero fiber with carbohydrate fails; zero carbohydrate is "not applicable".
+- **Sugar budget**: default 25 g/day of added sugar (AHA, women). 36 g (AHA, men) and 50 g
+  (FDA Daily Value) are options. When Added Sugars is missing (pre-2016 labels), Total Sugars
+  is used as an upper bound and the result says so.
+- **10 g per-meal flag**: raised when one meal has *more than* 10 g; exactly 10 g is not flagged.
+  It is a flag, not a fail; the verdict fails only when the day's budget is exceeded.
+- **Calorie share**: share of a 2,000 kcal day (configurable), plus the fat/carb/protein split by
+  9/4/4 kcal/g and the share of calories from added sugar.
+- **Sanity checks** allow for FDA label rounding (about 0.5 g per gram value, 10 kcal for calories)
+  and the 20% calorie tolerance. Fiber may count 0 to 4 kcal/g, so high-fiber foods don't trip the
+  calorie check.
+
+## Parser
+
+- Labels are matched on letters only (spaces, digits and line breaks ignored) with a small edit
+  distance, so "Calorles", "TotalFat" and "Carbo-\nhydrate" all match.
+- "Less than 1g" is recorded as 0.5 g.
+- A gram value with no unit that ends in 9 ("89") is read as "8g". When a %DV is printed, it decides
+  between the two readings. With no %DV this guess can be wrong for a real 39 g, at low confidence.
+- Confidence starts at 0.95 and is lowered for label misspellings, look-alike characters, missing or
+  wrong units, disagreement with %DV, and failed sanity checks. The weights are hand-set, not
+  calibrated on data yet.
+
+## Synthetic panels
+
+- Only the 2016 vertical standard layout is rendered (no tabular, linear, dual-column or pre-2016).
+- Text uses system fonts (Helvetica/Arial on macOS). Output is byte-identical for a seed on one
+  machine, but may differ on machines with other fonts.
+
+## OCR end-to-end test
+
+- Engine: tesseract.js with the `@tesseract.js-data/eng` model from npm, so it runs offline and is the
+  same engine the browser app can use. Page mode "single block" (PSM 6) did best: 66/91 against 54/91
+  for automatic layout. A 2× upscale and Otsu binarization made results slightly worse, so there is
+  no preprocessing.
+- Baseline on 2026-12-18: 67/91 fields. Clean, glare, skew and low light read 13/13; curve 11/13;
+  blur 1/13; all degradations at once 3/13.
+- The test fails if any wrong value has confidence ≥ 0.8, because the app would trust it.
+- Calories a label can't print (anything not 0, a multiple of 5 up to 50, or a multiple of 10) are
+  now a sanity error. This caught "110" misread as "1".
+
+## Blur
+
+- `readLabel` (src/ocr/pipeline.ts) estimates blur from edge sharpness. Below 1.2 px it does one OCR
+  pass, as before. At or above, it OCRs three versions (grayscale original, unsharp mask at the
+  estimated sigma ×2, Richardson-Lucy deconvolution, 10 iterations) and votes per field
+  (src/parse/merge.ts). Agreement keeps confidence; a lone or disputed reading loses it.
+- Measured on a 24-image blur set (4 panels × 3 severities × 2 seeds) and the 7 samples:
+
+  | Setup | Blur set | Wrong at ≥0.8 | Samples |
+  |---|---|---|---|
+  | Single pass (before) | 71/312 (23%) | 4 | 67/91 |
+  | Best single sharpening (unsharp) | 199/312 (64%) | 6 | 67/91 |
+  | Vote of three, blurry images only | 197/312 (63%) | 0 | 80/91 |
+
+  The vote was chosen for calibration: almost the same accuracy as the best single setting,
+  and no confidently wrong values.
+- Not helpful: 2× upscaling, Otsu binarization, the non-int Tesseract model.
+- Known limits: the heaviest blur (sigma about 2.9 px on 20 px text) still reads only calories.
+- Lost decimal points (fixed): blurred "1.5g" reads as "1 59". Fat is printed in 0.5 g steps below
+  5 g, so on fat lines only, a whole number under 5 followed by a lone "5g"/"59" becomes X.5 g.
+  Misspelled "Less than" ("Loss than", "Loss Ban") within 3 edits of "lessthan" now counts as less
+  than. This took the blur set from 197/312 to 206/312 (66%) and wrong values from 14 to 5, all
+  below 0.6 confidence. Blurry images cost three OCR passes plus deconvolution (about 1 s each
+  in Node).
+- The blur parameters were picked on the same synthetic set they are measured on; real photos
+  may want different settings.
+
+## OCR engine: Apple Vision (2026-12-18)
+
+Benchmarked on the 7 samples and the 24-image blur set, same parser and scoring for every engine,
+each inside the sharpen/vote pipeline:
+
+| Engine | Samples (91) | Blur set (312) | Wrong at ≥0.8 | 31 images |
+|---|---|---|---|---|
+| Apple Vision (`VNRecognizeTextRequest`, accurate) | 86 (95%) | 239 (77%) | 0 | about 10 s |
+| RapidOCR (PaddleOCR PP-OCRv4, ONNX) | 84 (92%) | 206 (66%) | 0 | about 20 s |
+| Tesseract 5 (tesseract.js, LSTM) | 80 (88%) | 206 (66%) | 0 | about 33 s |
+
+- Vision is now the default in `eval/ocr/` on macOS (a small Swift helper, `eval/ocr/vision/`,
+  compiled on first use into node_modules/.cache with `xcrun swiftc`). Tesseract is the fallback
+  elsewhere; `OCR_ENGINE=vision|tesseract` overrides. The end-to-end test has floors per engine.
+- Vision only exists on Apple platforms. The browser app can't call it directly: it needs a
+  native shell (iOS/macOS app, or Capacitor/Tauri with a Vision plugin) or a local service. If
+  the app must run in any browser, RapidOCR's ONNX models (onnxruntime-web) were the best
+  browser-capable option measured; Tesseract also runs in the browser.
+- Not measured: PaddleOCR itself, docTR and EasyOCR (their weights weren't downloaded), and the
+  local vision LLMs (stopped part way when Vision was chosen).
+
+## Heavy blur (2026-12-18)
+
+- Deconvolving at the full estimated blur over-sharpens and rings. On a heavy-blur tuning set
+  (4 panels × severity 0.62/0.70/0.78 × 2 seeds) Richardson-Lucy at 0.7× the estimate read 43% of
+  fields, against 24% at 1.0× and 9% at 1.2×; 30 iterations beat 10.
+- Blurry images now get: unsharp mask, Richardson-Lucy (0.7×, 30 iterations), and that deconvolved
+  image upscaled 2×. The original is no longer one of the votes. Still three OCR passes.
+- Chosen on the tuning set (31% → 54%), then checked once on a held-out set with other seeds and
+  severities (0.66/0.74/0.82): 55% → 74% of fields, wrong values 14 → 10, none at ≥0.8.
+- With Vision: heaviest level of the blur set 38/104 → 64/104, whole blur set 239 → 267/312 (86%),
+  samples 86 → 87/91. With Tesseract (not tuned for): blur set 206 → 212/312, samples 80 → 78/91.
+- Cost: a blurry image takes about 1.2 s in Node (deconvolution at 30 iterations plus three
+  Vision passes), up from about 0.7 s.
+
+## Real photos: Open Food Facts (2026-12-18)
+
+- `npm run fetch:off -- 80` downloads US products' nutrition-panel photos and per-serving values
+  from Open Food Facts into eval/real/off/ (gitignored; images CC BY-SA, data ODbL, attribution in
+  eval/real/off/attribution.json). The classic search API now needs an account, so it uses
+  search.openfoodfacts.org for barcodes and the product API (paced at one request per 3 s; it
+  rate-limits bursts) for values. Only values that fit FDA label rounding are kept as ground truth;
+  "as prepared" values are ignored. 80 products kept of 296 checked.
+- `npm run eval:real` scores the main set: 65 products with US/Canada barcodes and non-zero values.
+  The other 15 are imports (their photo is often the foreign label) or water.
+- **OFF values are often wrong.** Every product with a wrong value was checked against its photo
+  (eval/real/audit.json). Of 56 "wrong" values, 35 were OFF's: other serving sizes (2 slices vs 1,
+  per container vs per serving), other flavors, plain typos (Nutella at 0 g fat), and "less than"
+  conventions. With the photo's value as truth:
+
+  | | Raw OFF values | Audited |
+  |---|---|---|
+  | Fields correct, Vision | 76% (532/704) | 81% (562/692) |
+  | Wrong at ≥0.8 confidence | 38 | 6 |
+  | Fields correct, Tesseract | | 51% (351/692) |
+
+- At confidence ≥0.9, 99% of Vision's reads are right (477 values).
+- Fixed from this set: calories that OCR groups with the "Amount per serving" line above the label
+  (calories 35 → 46 of 65).
+- Two-column labels (per serving / per container, cereal / with milk; 7 of 65 photos) are detected
+  from their headings. The first column is never larger than the second, so of two adjacent values
+  the parser takes the smaller (OCR sometimes puts the second column first on a row); with only one
+  value read, confidence drops by 0.3 because OCR often drops the first column's number entirely.
+  Wrong at ≥0.8 confidence: 6 → 1; at ≥0.9, 450 of 450 reads right. The misses left on those
+  labels are values Vision never returned, so the parser can't recover them.
+- Still weak on real photos: two-column labels (per serving / with milk, per container) where the
+  parser can take the second column (now flagged with low confidence, see above); sideways (tabular) layouts; serving size (64%); small or far
+  panels. Missing values (107) outnumber wrong ones (23) about 5 to 1.
+- Caveat: the audit only checked products with a wrong value. A field where OFF and the OCR made
+  the same mistake would be scored correct, which is unlikely but not checked.
+
+## Missing values (2026-12-18)
+
+On the real photos, 86 of 107 missing values never reached the parser, but most of those were
+recoverable from text the parser ignored. Changes:
+
+- "Not a significant source of sat. fat, trans fat, cholest., fiber, ..." is the FDA short
+  format's way to declare those nutrients as zero; each named one is now read as 0 (confidence
+  0.9, less for OCR misspellings). A value read from the panel always wins over the sentence.
+- Spellings: "Cholest.", "Serv Size", "Amount p. serving 150", Canadian bilingual labels
+  ("Fat / Lipides", "Carbohydrate / Glucides", "Trans / trans", "Saturated / saturés").
+- Label matching prefers the longest alias unless its OCR errors outweigh the extra letters:
+  "Total Carbohydrato 8g" was read as "Total Carb" + "ohydrato", and the "o" as a zero.
+- Serving size printed away from its label: the first "(N g)" after a household measure
+  ("3/4 cup cereal (55g)", "2 1bsp (37g)"), confidence 0.78. It also replaces a bare "19g" read
+  after "Serv. size", which on Nutella was the added-sugars row.
+- When a read finds fewer than 6 nutrients, the image is also OCR'd as nine overlapping
+  half-size tiles zoomed 2×, merged by vote among the tiles that read each field, and used only to
+  fill gaps. 3× zoom was no better and slower. On the real set it runs on 2 photos.
+- Audit: two photos excluded (no panel in the photo; a Supplement Facts panel), one more OFF error.
+
+| Real photos (Vision, audited) | Before | After |
+|---|---|---|
+| Fields correct | 81% (563/692, 65 photos) | 90% (600/670, 63 photos) |
+| Missing | 107 | 45 |
+| Wrong at ≥0.8 confidence | 1 | 1 |
+| Photos read perfectly | 24/65 | 33/63 |
+
+Synthetic (Vision): samples 87 → 89/91, blur set 267 → 273/312, none wrong at ≥0.8.
+Most of the 45 still missing aren't printed on the label (Canadian labels have no added sugars,
+the honey label omits saturated fat and fiber, drinks give serving size in mL), or OCR saw no
+number (Coke Zero's "0"); one bread photo yields almost no text at all.
+
+## 250 real photos, audited (2026-12-18)
+
+The OFF set grew from 102 to 250 products (227 scorable after US-barcode and zero-value filters).
+On the 166 new photos the raw score was 82% with 89 values wrong at ≥0.8 confidence; looking at the
+photos, most of those were OFF's mistakes, not the reader's. 70 photos were checked by eye:
+77 OFF values corrected, 18 "less than 1 g" values set to the X/2 convention, 3 more photos
+excluded (a generated diet-app card, a torn bilingual pouch, a sideways strip). The audit now
+holds 133 corrections and 5 exclusions.
+
+Parser fixes from the photos the audit left wrong:
+- Two-column labels whose serving is the second column (a pouch, a bowl): the serving-size
+  measure is matched against the column headers ("Per 1/4 cup", "Per pouch") to pick the column;
+  headers are found by lookahead so "Per Per sup" (OCR) still counts as two headers.
+- "Calories 280 440 %DV" read 440 as %DV; no %DV is read after calories now.
+- A number followed by "% <word>" ("25% less sugar") is a claim, not calories.
+- A weak first read of a label (<0.8) is replaced by a later one that is clearly stronger
+  (more than 0.1); a stronger first read is kept, so an old label's footer doesn't win.
+- A value reached by skipping words is trusted less (−0.25).
+
+| Real photos (Vision, audited, 227) | |
+|---|---|
+| Fields correct | 89% (2139/2415) |
+| Wrong / missing | 74 / 202 |
+| Wrong at ≥0.8 confidence | 6 (16 before these fixes) |
+| Right at 0.9+ confidence | 100% (1676) |
+| Photos read perfectly | 128/227 |
+
+The 6 left are one-off layouts (a sideways bar footer, a curved shake bottle, glare on a bun
+bag, a 160 read as 150), left as known limits rather than tuned for.
+
+## OCR cache (2026-12-18)
+
+`eval:ocr` and `eval:real` keep each OCR result in `eval/out/ocr-cache/`, keyed by the engine
+(Vision: a hash of VisionOCR.swift; Tesseract: version and settings) and the exact pixels sent.
+Parser changes then re-run without OCR; any change to the image filters changes the pixels, so
+stale text can't be reused. `OCR_CACHE=0` turns it off. The unit tests never use it.
+
+On the 227 real photos a cached re-run gave identical results and took 208 s instead of 450 s
+(471 OCR calls, 1.8 MB of text). The rest is decoding and deblurring the photos before OCR; a
+parse-only re-run from saved text would remove that too.
+
+## The app (2026-12-18)
+
+`npm run app` serves the page and a local API (`POST /api/read`) from one process on
+127.0.0.1:5173. The API runs the same `readLabel` pipeline as `eval:real`, with Apple Vision, so
+the app reads as well as the table above. It listens on loopback only, because it runs OCR on
+whatever it's sent; photos are read in memory and never saved.
+
+- The browser scales photos to a 2000 px long edge before upload (which also applies the camera's
+  rotation), matching the eval.
+- Each value shows a trust band from the eval's confidence bands: high (0.9+, right 100% of the
+  time), check (0.6–0.9, ~96%), low (<0.6, ~57%).
+- Every value is editable, and the checks re-run as you type. Settings the label can't give
+  (grain product or not, servings eaten, sugar budget, sugar already eaten, calorie target) are
+  asked for; the grain question defaults to No, so the 10:1 check never runs on a non-grain food.
+- Settings are not saved between visits yet.
+
+## PWA (2026-12-18)
+
+The app is installable and opens offline. Choices:
+- A hand-written service worker (pwa/sw.template.js) filled in at build time by a small Vite
+  plugin with the exact built files and a version hash, instead of a plugin dependency. The
+  whole app is about 250 kB, so all of it is cached on install.
+- Pages are network-first (a rebuild shows on the next visit); built files cache-first (their
+  names change with their content); `/api/` is never cached, so photos and readings never land in
+  the cache. Each rebuild gets a new cache and the old one is deleted.
+- `npm run app` now builds and serves dist/, because the service worker needs stable files;
+  `npm run app:dev` keeps Vite's live reload, without the service worker.
+- Offline, or with the server stopped, the page says photos can't be read, disables the photo
+  buttons, and keeps manual entry: the rules run in the browser. It re-checks the server when
+  the window regains focus or the network returns.
+- Only the person's daily targets (sugar budget, calorie target) are saved, in localStorage.
+  "Grain product", servings and sugar eaten today describe one meal and start fresh.
+- The server still listens on 127.0.0.1 only. A phone can't use it yet: it would need the server
+  on the local network and HTTPS (service workers only run on HTTPS or localhost).
+
+## Phone access (2026-12-18)
+
+`npm run app:phone` adds two listeners on the Wi-Fi next to the Mac-only one (127.0.0.1:5173):
+HTTPS on :5174 for the app and API, and plain HTTP on :5175 serving only a setup page and the
+certificate to install.
+- HTTPS because a phone runs the service worker (offline, Home Screen install) only on HTTPS.
+  The certificate comes from a private authority made with openssl on first run, rather than
+  mkcert, so nothing needs installing on the Mac and the Mac's own trust store is left alone.
+- The authority is name-constrained to `.local`, `localhost` and private address ranges, and
+  the constraint is critical: `openssl verify` rejects a certificate it signs for a public name
+  ("permitted subtree violation"). Installing it on a phone therefore can't let anyone
+  impersonate real websites, even if `.certs/ca.key` leaked.
+- The server certificate (397 days, within Apple's limit) names the Mac's Bonjour name and its
+  current Wi-Fi address. It's re-issued automatically when the address changes; the authority
+  stays, so the phone never needs a second install.
+- Pairing: other devices get the page, but photo reading (`/api/read`) needs a device key. A
+  device gets it by entering the 6-digit code printed in the Mac's terminal. The code is
+  single-use, changes after 5 wrong tries, and is never shown over the network. The key (32
+  random bytes) is saved in `.certs/device-key` and the phone's localStorage, so pairing survives
+  restarts. Requests from the Mac itself (loopback) need no key.
+- Verified from the Mac through its Wi-Fi address (so the server saw a non-loopback device):
+  certificate valid by name and address with the authority, refused without it; photos refused
+  before pairing; wrong code refused; right code accepted once; paired photo read correctly.
+  Not verified on an actual phone.

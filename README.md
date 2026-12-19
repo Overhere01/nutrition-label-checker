@@ -1,0 +1,83 @@
+# Nutrition Label Checker
+
+Reads a photo of a US Nutrition Facts panel and checks the numbers against simple
+rules: the 10:1 carbohydrate-to-fiber rule for grain products, a daily added-sugar
+budget, and the share of daily calories per serving.
+
+## Run the app
+
+```bash
+npm install
+npm run app       # builds, then serves http://localhost:5173
+```
+
+It's a PWA: in Chrome or Edge use **Install app** (or the install icon in the address bar); in
+Safari use File → Add to Dock. Once opened, it works without the server for typed-in values;
+reading a photo needs `npm run app` running. Your sugar budget and calorie target are remembered.
+
+### On your phone
+
+```bash
+npm run app:phone
+```
+
+The terminal shows a setup address (e.g. `http://Your-Mac.local:5175/`) and a 6-digit pairing
+code. On the phone, on the same Wi-Fi, open the setup address and follow its steps once: install
+and trust the certificate, open the app, enter the code, then Add to Home Screen. After that,
+just run `npm run app:phone` on the Mac whenever you want to use the phone.
+
+- Photos are read only for paired devices; other devices on the Wi-Fi get the page but can't use
+  the reader. To unpair every device, delete `.certs/device-key` and restart.
+- The certificate authority made for this lives in `.certs/` (not in git) and is restricted to
+  `.local` names and home-network addresses, so it can't vouch for real websites. To remove it
+  from the phone: Settings → General → VPN & Device Management → the profile → Remove.
+- If macOS asks whether node may accept incoming connections, choose Allow.
+
+ It's read on this computer with Apple Vision (macOS with
+the Xcode command line tools; Tesseract elsewhere, which is much weaker on real photos). Check
+any value marked *check* or *low* against the label, fix it in the table, and the verdicts update.
+
+## Layout
+
+- `server/`: the local server for the app; serves the build and `POST /api/read`, which turns a photo into fields.
+- `pwa/`: the service worker template and the Vite plugin that fills in the files to cache.
+- `public/manifest.webmanifest`, `public/icons/`: install metadata; `npm run icons` redraws the icons.
+- `src/app/`: the app's API client, styles and the glue between the values and the rules.
+
+- `src/rules/`: the rules engine. Pure functions, no I/O.
+- `src/image/`: image filters for OCR (sharpening, deconvolution, blur estimate). Pure, browser-safe.
+- `src/ocr/`: `readLabel`, the image → fields pipeline; sharpens and votes when the image is blurry.
+- `src/parse/`: turns OCR text from a label into fields, each with a confidence score.
+- `eval/generate/`: renders synthetic Nutrition Facts panels from known values to PNG,
+  with seeded degradations, for testing the OCR + parser pipeline.
+- `eval/ocr/`: runs OCR on the synthetic panels, parses the text and scores each field against
+  the ground truth. Apple Vision on macOS (needs the Xcode command line tools); Tesseract
+  (tesseract.js, offline) elsewhere. `OCR_ENGINE=vision|tesseract` picks one.
+- `public/samples/`: a few generated panels with their ground-truth JSON.
+- `docs/decisions.md`: assumptions and thresholds, and why.
+
+## Commands
+
+```bash
+npm install
+npm test          # unit tests + OCR end-to-end test (Vitest, ~3 s)
+npm run test:unit # unit tests only
+npm run eval:ocr  # OCR accuracy report per sample and field; full run in eval/out/
+npm run fetch:off -- 80  # download real label photos + values from Open Food Facts (eval/real/off/, gitignored)
+npm run eval:real # score the pipeline on those photos, using the hand audit in eval/real/audit.json
+                  # (both evals reuse OCR results from eval/out/ocr-cache/; OCR_CACHE=0 for fresh OCR)
+npm run typecheck # strict TypeScript
+npm run samples   # regenerate public/samples/
+npm run app:dev   # the app with live reload (no service worker)
+npm run dev       # Vite dev server, page only (no photo reading)
+```
+
+## Data and license
+
+The code is under the MIT license (LICENSE). `eval/real/audit.json` holds corrections to
+nutrition values from [Open Food Facts](https://world.openfoodfacts.org), whose data is under the
+[Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); the label photos it refers
+to (CC BY-SA) are not in this repository: `npm run fetch:off` downloads them. The panels in
+`public/samples/` are synthetic, drawn by `eval/generate/`.
+
+Not medical advice. Values read from a photo can be wrong; the app shows how sure it is about each.

@@ -1,0 +1,70 @@
+{
+  "id": "bread-everything",
+  "seed": 7,
+  "width": 776,
+  "height": 887,
+  "facts": {
+    "servingsPerContainer": 16,
+    "servingSizeGrams": 43,
+    "calories": 110,
+    "totalFatG": 1.5,
+    "saturatedFatG": 0,
+    "transFatG": 0,
+    "cholesterolMg": 0,
+    "sodiumMg": 170,
+    "totalCarbohydrateG": 20,
+    "dietaryFiberG": 3,
+    "totalSugarsG": 3,
+    "addedSugarsG": 2,
+    "proteinG": 5
+  },
+  "servingSizeText": "1 slice",
+  "degradations": [
+    {
+      "kind": "curve",
+      "severity": 0.4,
+      "params": {
+        "theta": 0.6821535819568671,
+        "bow": 0.008982699377462268
+      }
+    },
+    {
+      "kind": "skew",
+      "severity": 0.4,
+      "params": {
+        "rotationDeg": -2.4080513483844697,
+        "shear": 0.029351801708340643,
+        "keystone": 0.03334099567495286,
+        "margin": 64
+      }
+    },
+    {
+      "kind": "glare",
+      "severity": 0.4,
+      "params": {
+        "blobs": 1,
+        "cx0": 591.2543665828183,
+        "cy0": 286.7347451333888,
+        "rx0": 104.51901242702453,
+        "ry0": 111.87869120900228,
+        "strength0": 0.6886984644690528
+      }
+    },
+    {
+      "kind": "lowLight",
+      "severity": 0.4,
+      "params": {
+        "exposure": 0.7504130301708356,
+        "gamma": 1.24,
+        "noise": 9.600000000000001
+      }
+    },
+    {
+      "kind": "blur",
+      "severity": 0.3,
+      "params": {
+        "sigma": 1.7296536111694572
+      }
+    }
+  ]
+}

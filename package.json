@@ -1,0 +1,40 @@
+{
+  "name": "nutrition-label-checker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "samples": "tsx eval/generate/cli.ts",
+    "eval:ocr": "tsx eval/ocr/report.ts",
+    "test:unit": "vitest run --exclude 'eval/ocr/**'",
+    "eval:real": "tsx eval/real/run.ts",
+    "fetch:off": "tsx eval/real/fetch-off.ts",
+    "app": "vite build --logLevel warn && tsx server/start.ts",
+    "app:dev": "APP_DEV=1 tsx server/start.ts",
+    "icons": "tsx eval/generate/icons.ts",
+    "app:phone": "vite build --logLevel warn && PHONE=1 tsx server/start.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tesseract.js": "^7.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

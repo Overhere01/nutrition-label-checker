@@ -1,0 +1,33 @@
+{
+  "id": "granola-low-light",
+  "seed": 5,
+  "width": 648,
+  "height": 759,
+  "facts": {
+    "servingsPerContainer": 6,
+    "servingSizeGrams": 35,
+    "calories": 140,
+    "totalFatG": 4.5,
+    "saturatedFatG": 0.5,
+    "transFatG": 0,
+    "cholesterolMg": 0,
+    "sodiumMg": 95,
+    "totalCarbohydrateG": 24,
+    "dietaryFiberG": 0.5,
+    "totalSugarsG": 11,
+    "addedSugarsG": 10,
+    "proteinG": 2
+  },
+  "servingSizeText": "1 bar",
+  "degradations": [
+    {
+      "kind": "lowLight",
+      "severity": 0.7,
+      "params": {
+        "exposure": 0.5838438254855574,
+        "gamma": 1.42,
+        "noise": 13.799999999999999
+      }
+    }
+  ]
+}

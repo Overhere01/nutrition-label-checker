@@ -1,0 +1,36 @@
+{
+  "id": "cereal-glare",
+  "seed": 2,
+  "width": 648,
+  "height": 908,
+  "facts": {
+    "servingsPerContainer": 8,
+    "servingSizeGrams": 55,
+    "calories": 230,
+    "totalFatG": 8,
+    "saturatedFatG": 1,
+    "transFatG": 0,
+    "cholesterolMg": 0,
+    "sodiumMg": 160,
+    "totalCarbohydrateG": 37,
+    "dietaryFiberG": 4,
+    "totalSugarsG": 12,
+    "addedSugarsG": 10,
+    "proteinG": 3
+  },
+  "servingSizeText": "2/3 cup",
+  "degradations": [
+    {
+      "kind": "glare",
+      "severity": 0.6,
+      "params": {
+        "blobs": 1,
+        "cx0": 131.30562151204794,
+        "cy0": 757.5330573440528,
+        "rx0": 193.7860868123956,
+        "ry0": 105.49979420909276,
+        "strength0": 0.7966682443046011
+      }
+    }
+  ]
+}

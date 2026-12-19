@@ -1,0 +1,23 @@
+{
+  "id": "cereal-clean",
+  "seed": 1,
+  "width": 648,
+  "height": 908,
+  "facts": {
+    "servingsPerContainer": 8,
+    "servingSizeGrams": 55,
+    "calories": 230,
+    "totalFatG": 8,
+    "saturatedFatG": 1,
+    "transFatG": 0,
+    "cholesterolMg": 0,
+    "sodiumMg": 160,
+    "totalCarbohydrateG": 37,
+    "dietaryFiberG": 4,
+    "totalSugarsG": 12,
+    "addedSugarsG": 10,
+    "proteinG": 3
+  },
+  "servingSizeText": "2/3 cup",
+  "degradations": []
+}

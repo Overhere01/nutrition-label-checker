@@ -1,0 +1,31 @@
+{
+  "id": "yogurt-blur",
+  "seed": 4,
+  "width": 648,
+  "height": 803,
+  "facts": {
+    "servingsPerContainer": 1,
+    "servingSizeGrams": 170,
+    "calories": 90,
+    "totalFatG": 0,
+    "saturatedFatG": 0,
+    "transFatG": 0,
+    "cholesterolMg": 10,
+    "sodiumMg": 60,
+    "totalCarbohydrateG": 5,
+    "dietaryFiberG": 0,
+    "totalSugarsG": 4,
+    "addedSugarsG": 0,
+    "proteinG": 16
+  },
+  "servingSizeText": "1 container",
+  "degradations": [
+    {
+      "kind": "blur",
+      "severity": 0.5,
+      "params": {
+        "sigma": 2.3647874266594653
+      }
+    }
+  ]
+}
