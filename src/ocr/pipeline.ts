@@ -1,6 +1,7 @@
 import { estimateBlurSigma, grayToPixels, resize, richardsonLucy, rotate90, toGray, unsharpMask, type Gray, type Pixels } from '../image/filters';
 import { mergeFieldSets } from '../parse/merge';
 import { finalizeFields, readFields, type ParsedFields, type ParseResult } from '../parse/parser';
+import { fuzzyFindAll } from '../parse/fuzzy';
 
 /** Any OCR engine: takes pixels, returns text. Kept abstract so the browser and Node can plug in their own. */
 export type Recognize = (image: Pixels) => Promise<string>;
@@ -34,6 +35,37 @@ export interface ReadLabelResult extends ParseResult {
   blurSigma: number;
   /** Which versions of the image were OCR'd. */
   passes: ('original' | 'rotated' | 'upscaled' | 'unsharp' | 'deconvolved' | 'deconvolved-2x' | 'tiles')[];
+  /** The first reading found an ingredient list and no nutrition panel, so the panel fallbacks were skipped. */
+  ingredientsOnly?: boolean;
+}
+
+/** Words only a Nutrition Facts panel prints (letters only, lower case). Not "protein" or "sodium": ingredient lists say "whey protein", "sodium citrate". */
+const PANEL_WORDS = ['nutritionfacts', 'servingsize', 'servingspercontainer', 'calories', 'totalfat', 'saturatedfat', 'dailyvalue', 'totalcarbohydrate', 'cholesterol', 'dietaryfiber', 'totalsugars', 'addedsugars'];
+
+/**
+ * Words common in ingredient lists and absent from Nutrition Facts panels (no nutrients, vitamins or minerals).
+ * Three of them, read as whole words, mark the text as an ingredient list even when "Ingredients" was misread.
+ */
+const INGREDIENT_WORDS = new Set([
+  'water', 'flour', 'wheat', 'oil', 'oils', 'salt', 'corn', 'syrup', 'flavor', 'flavors', 'flavour', 'natural', 'citric', 'acid',
+  'lecithin', 'starch', 'extract', 'powder', 'color', 'colour', 'vinegar', 'spices', 'spice', 'garlic', 'onion', 'milk', 'cream',
+  'cheese', 'butter', 'eggs', 'egg', 'rice', 'soybean', 'soy', 'palm', 'canola', 'sunflower', 'enriched', 'modified', 'gum',
+  'xanthan', 'contains', 'organic', 'cocoa', 'chocolate', 'tomato', 'tomatoes', 'juice', 'concentrate', 'yeast', 'dextrose',
+  'maltodextrin', 'whey', 'nonfat', 'honey', 'sorbate', 'benzoate', 'emulsifier', 'peanuts', 'almonds', 'sesame', 'oats',
+]);
+
+/**
+ * True when OCR text reads as an ingredient list with no nutrition panel in it: "Ingredients" (up to 2 misread
+ * letters) or three common ingredient words, and none of the panel's own words (up to 1-2 misread letters).
+ * Turning and tiling look for a panel that is sideways or small, so they can't help such a photo; on the
+ * ingredient photos they were most of the reading time.
+ */
+export function looksLikeIngredientsOnly(texts: string[]): boolean {
+  const text = texts.join(' ').toLowerCase();
+  const letters = text.replace(/[^a-z]/g, '');
+  if (PANEL_WORDS.some((w) => fuzzyFindAll(letters, w, w.length >= 10 ? 2 : 1).length)) return false;
+  if (fuzzyFindAll(letters, 'ingredients', 2).length) return true;
+  return new Set((text.match(/[a-z]+/g) ?? []).filter((w) => INGREDIENT_WORDS.has(w))).size >= 3;
 }
 
 /** Fields that count toward "enough was read" (not serving size or count). */
@@ -71,13 +103,17 @@ export async function readLabel(image: Pixels, recognize: Recognize, options: Re
   const count = (f: ParsedFields) => NUTRIENTS.filter((n) => f[n]).length;
 
   /** One reading of the image as it is: one pass if sharp, three if blurry. */
-  const readOnce = async (g: Gray, original: Pixels | null) =>
-    sigma < threshold
-      ? { fields: readFields(await recognize(original ?? grayToPixels(g))), passes: ['original'] as ReadLabelResult['passes'] }
-      : readBlurry(g, sigma * upscale, recognize);
+  const readOnce = async (g: Gray, original: Pixels | null) => {
+    if (sigma >= threshold) return readBlurry(g, sigma * upscale, recognize, looksLikeIngredientsOnly);
+    const text = await recognize(original ?? grayToPixels(g));
+    return { fields: readFields(text), passes: ['original'] as ReadLabelResult['passes'], texts: [text] };
+  };
 
-  let { fields, passes } = await readOnce(gray, upscale > 1 ? null : image);
+  let { fields, passes, texts } = await readOnce(gray, upscale > 1 ? null : image);
   if (upscale > 1) passes = ['upscaled', ...passes];
+  if (count(fields) < 2 && looksLikeIngredientsOnly(texts)) {
+    return { ...finalizeFields(fields), blurSigma: sigma, passes, ingredientsOnly: true };
+  }
 
   if (options.tryRotations && count(fields) < sparse) {
     // A sideways label reads as noise; a quick plain pass each way shows whether turning helps.
@@ -101,17 +137,30 @@ export async function readLabel(image: Pixels, recognize: Recognize, options: Re
   return { ...finalizeFields(fields), blurSigma: sigma, passes };
 }
 
-async function readBlurry(gray: Gray, sigma: number, recognize: Recognize): Promise<{ fields: ParsedFields; passes: ReadLabelResult['passes'] }> {
+/**
+ * The three blurry passes. `stopAfterFirst` sees the first pass's text: when it says the photo is not a panel
+ * (an ingredient list), the two deconvolved passes, the slowest of all, are skipped.
+ */
+async function readBlurry(
+  gray: Gray,
+  sigma: number,
+  recognize: Recognize,
+  stopAfterFirst: (texts: string[]) => boolean = () => false,
+): Promise<{ fields: ParsedFields; passes: ReadLabelResult['passes']; texts: string[] }> {
+  const first = await recognize(grayToPixels(unsharpMask(gray, Math.max(0.8, sigma), 2)));
+  const firstFields = readFields(first);
+  if (NUTRIENTS.filter((n) => firstFields[n]).length < 2 && stopAfterFirst([first])) {
+    return { fields: firstFields, passes: ['unsharp'], texts: [first] };
+  }
   const deconvolved = richardsonLucy(gray, Math.min(4, sigma * DECONVOLUTION_SHARE), DECONVOLUTION_ITERATIONS);
-  const variants = {
-    unsharp: unsharpMask(gray, Math.max(0.8, sigma), 2),
-    deconvolved,
-    'deconvolved-2x': resize(deconvolved, 2),
-  };
-  const passes = Object.keys(variants) as ReadLabelResult['passes'];
-  const fieldSets = [];
-  for (const g of Object.values(variants)) fieldSets.push(readFields(await recognize(grayToPixels(g))));
-  return { fields: mergeFieldSets(fieldSets), passes };
+  const fieldSets = [firstFields];
+  const texts = [first];
+  for (const g of [deconvolved, resize(deconvolved, 2)]) {
+    const text = await recognize(grayToPixels(g));
+    texts.push(text);
+    fieldSets.push(readFields(text));
+  }
+  return { fields: mergeFieldSets(fieldSets), passes: ['unsharp', 'deconvolved', 'deconvolved-2x'], texts };
 }
 
 /** OCRs nine overlapping zoomed tiles and merges them by vote among the tiles that read each field. */

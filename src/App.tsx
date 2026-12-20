@@ -331,7 +331,11 @@ function ReadSummary({ read }: { read: ReadResponse }) {
     <p className="summary">
       Read {found} of {ROWS.length} values in {(read.ms / 1000).toFixed(1)} s{toCheck > 0 && <>, {toCheck} worth checking</>}.
       {read.passes.includes('rotated') && <> The photo was turned because the label was sideways.</>}
-      {readings > 1 && <> It was read several ways because {how}.</>}
+      {read.ingredientsOnly ? (
+        <> This looks like an ingredient list, so it wasn&rsquo;t searched for a nutrition panel.</>
+      ) : (
+        readings > 1 && <> It was read several ways because {how}.</>
+      )}
     </p>
   );
 }

@@ -10,6 +10,8 @@ export interface ReadResponse {
   issues: SanityIssue[];
   blurSigma: number;
   passes: string[];
+  /** The photo looked like an ingredient list, so it wasn't searched further for a nutrition panel. */
+  ingredientsOnly?: boolean;
   /** Every line of text in the photo, for the allergen check (Mac server with Apple Vision only). */
   lines?: TextLine[];
   /** Readings of parts of the photo, merged into the allergen check (browser version only). */

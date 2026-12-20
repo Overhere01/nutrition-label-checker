@@ -432,3 +432,22 @@ ways of combining them. Tuned on the first 34 photos, then checked on 21 newly d
 - Choosing a reading by counting ingredient words used a vocabulary from the allergen project's dev split
   (only for the experiment; nothing from it is in the app).
 
+## Ingredient photos skip the panel fallbacks (2026-12-20)
+
+On ingredient photos the nutrition reader ran every fallback looking for a panel that isn't there: the
+blurry passes (one at twice the size), turning, then nine zoomed tiles. `eval/real/cost.ts` counts the work
+(OCR passes and megapixels sent to the engine; Tesseract's time grows with pixels). Before: 11.9 reads and
+27.3 MP per ingredient photo, against 4.7 and 9.0 per nutrition photo; a bagel ingredient photo took 9 s in
+the browser, a cashew bag 33 s.
+
+- After the first reading (the first blurry pass for a blurry photo), `looksLikeIngredientsOnly` checks the
+  text: "Ingredients" (up to 2 misread letters) or three common ingredient words, and none of the panel's own
+  words (Nutrition Facts, Serving size, Calories, Total Fat, Daily Value, ... up to 1-2 misread letters; not
+  "protein" or "sodium", which ingredient lists use). With fewer than 2 nutrient values read, the reader stops.
+- Ingredient photos: 5.3 reads and 13.8 MP each (from 11.9 and 27.3); 29 of 55 stop early. The bagel photo
+  reads in 1.8 s. The rest are photos that also show a panel (12, which keep the fallbacks on purpose) or that
+  read as noise, where nothing says what they are.
+- Nutrition photos: not one of the 227 took a different path, with Tesseract or Vision, so accuracy is
+  unchanged (1,505 and 2,139 values correct).
+- The page says "This looks like an ingredient list, so it wasn't searched for a nutrition panel."
+

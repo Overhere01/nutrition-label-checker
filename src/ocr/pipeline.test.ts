@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gaussianBlurGray, grayToPixels, type Gray, type Pixels } from '../image/filters';
-import { readLabel } from './pipeline';
+import { looksLikeIngredientsOnly, readLabel } from './pipeline';
 
 function sharpImage(): Gray {
   const width = 200;
@@ -94,5 +94,35 @@ describe('readLabel', () => {
     const r = await readLabel(grayToPixels(sharpImage()), ocr.recognize, { minLongEdge: 500, sparseThreshold: 0 });
     expect(r.passes).toEqual(['upscaled', 'original']);
     expect(ocr.seen[0]!.width).toBe(500);
+  });
+});
+
+describe('ingredient photos', () => {
+  it('recognises an ingredient list with no nutrition panel', () => {
+    expect(looksLikeIngredientsOnly(['INGREDIENTS: SUGAR, COCOA BUTTER, MILK'])).toBe(true);
+    expect(looksLikeIngredientsOnly(['___REDIENTS Coconut Milk 63.9%, water, salt, garlic'])).toBe(true);
+    expect(looksLikeIngredientsOnly(['TOMATO PUREE (WATER, TOMATO PASTE), DICED TOMATOES'])).toBe(true);
+  });
+
+  it('does not when a panel is in the photo or the text is noise', () => {
+    expect(looksLikeIngredientsOnly(['INGREDIENTS: WATER, SALT  Nutrition Facts Serving size 1 cup'])).toBe(false);
+    expect(looksLikeIngredientsOnly(['Ingredients: wheat flour. Total Fat 2g'])).toBe(false);
+    expect(looksLikeIngredientsOnly(['MEL he es, May tte re io'])).toBe(false);
+    expect(looksLikeIngredientsOnly(['Sodium 200mg Protein 3g Iron 2%'])).toBe(false);
+  });
+
+  it('stops after one reading of an ingredient photo instead of turning and tiling it', async () => {
+    let reads = 0;
+    const result = await readLabel(grayToPixels(sharpImage()), async () => (reads++, 'INGREDIENTS: WATER, SUGAR, SALT, CITRIC ACID'), { tryRotations: true });
+    expect(result.ingredientsOnly).toBe(true);
+    expect(reads).toBe(1);
+  });
+
+  it('skips the deconvolved passes of a blurry ingredient photo', async () => {
+    const ocr = fakeOcr(['Ingredients: enriched wheat flour, water, salt']);
+    const r = await readLabel(grayToPixels(gaussianBlurGray(sharpImage(), 2.5)), ocr.recognize, { tryRotations: true });
+    expect(ocr.seen).toHaveLength(1);
+    expect(r.passes).toEqual(['unsharp']);
+    expect(r.ingredientsOnly).toBe(true);
   });
 });
