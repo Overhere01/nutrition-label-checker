@@ -1,4 +1,4 @@
-import { estimateBlurSigma, grayToPixels, resize, richardsonLucy, toGray, unsharpMask, type Gray, type Pixels } from '../image/filters';
+import { estimateBlurSigma, grayToPixels, resize, richardsonLucy, rotate90, toGray, unsharpMask, type Gray, type Pixels } from '../image/filters';
 import { mergeFieldSets } from '../parse/merge';
 import { finalizeFields, readFields, type ParsedFields, type ParseResult } from '../parse/parser';
 
@@ -16,13 +16,24 @@ export interface ReadLabelOptions {
    * is also OCR'd as nine overlapping zoomed tiles. Default 6; 0 turns tiling off.
    */
   sparseThreshold?: number;
+  /**
+   * When too few values are read, also try the photo turned a quarter each way and keep the
+   * orientation that reads the most. For engines that don't find rotated text themselves
+   * (Tesseract); Vision does. Default false.
+   */
+  tryRotations?: boolean;
+  /**
+   * Upscale images whose long edge is under this many px before reading, so small text reaches
+   * a size the engine reads well. Default 0 (off).
+   */
+  minLongEdge?: number;
 }
 
 export interface ReadLabelResult extends ParseResult {
   /** Estimated blur of the input, in px. */
   blurSigma: number;
   /** Which versions of the image were OCR'd. */
-  passes: ('original' | 'unsharp' | 'deconvolved' | 'deconvolved-2x' | 'tiles')[];
+  passes: ('original' | 'rotated' | 'upscaled' | 'unsharp' | 'deconvolved' | 'deconvolved-2x' | 'tiles')[];
 }
 
 /** Fields that count toward "enough was read" (not serving size or count). */
@@ -51,22 +62,39 @@ const DECONVOLUTION_ITERATIONS = 30;
  */
 export async function readLabel(image: Pixels, recognize: Recognize, options: ReadLabelOptions = {}): Promise<ReadLabelResult> {
   const threshold = options.blurThreshold ?? 1.2;
-  const gray = toGray(image);
-  const sigma = estimateBlurSigma(gray);
-
   const sparse = options.sparseThreshold ?? 6;
+  let gray = toGray(image);
+  const sigma = estimateBlurSigma(gray);
+  const longEdge = Math.max(gray.width, gray.height);
+  const upscale = options.minLongEdge && longEdge < options.minLongEdge ? Math.min(3, options.minLongEdge / longEdge) : 1;
+  if (upscale > 1) gray = resize(gray, upscale);
+  const count = (f: ParsedFields) => NUTRIENTS.filter((n) => f[n]).length;
 
-  let fields: ParsedFields;
-  let passes: ReadLabelResult['passes'];
-  if (sigma < threshold) {
-    fields = readFields(await recognize(image));
-    passes = ['original'];
-  } else {
-    ({ fields, passes } = await readBlurry(gray, sigma, recognize));
+  /** One reading of the image as it is: one pass if sharp, three if blurry. */
+  const readOnce = async (g: Gray, original: Pixels | null) =>
+    sigma < threshold
+      ? { fields: readFields(await recognize(original ?? grayToPixels(g))), passes: ['original'] as ReadLabelResult['passes'] }
+      : readBlurry(g, sigma * upscale, recognize);
+
+  let { fields, passes } = await readOnce(gray, upscale > 1 ? null : image);
+  if (upscale > 1) passes = ['upscaled', ...passes];
+
+  if (options.tryRotations && count(fields) < sparse) {
+    // A sideways label reads as noise; a quick plain pass each way shows whether turning helps.
+    let best: { gray: Gray; n: number } | null = null;
+    for (const clockwise of [true, false]) {
+      const turned = rotate90(gray, clockwise);
+      const n = count(readFields(await recognize(grayToPixels(turned))));
+      if (!best || n > best.n) best = { gray: turned, n };
+    }
+    if (best && best.n >= count(fields) + 2) {
+      gray = best.gray;
+      ({ fields, passes } = await readOnce(gray, null));
+      passes = [...(upscale > 1 ? ['upscaled' as const] : []), 'rotated', ...passes];
+    }
   }
 
-  const found = NUTRIENTS.filter((f) => fields[f]).length;
-  if (found < sparse) {
+  if (count(fields) < sparse) {
     fields = fillFromTiles(fields, await readTiles(gray, recognize));
     passes = [...passes, 'tiles'];
   }

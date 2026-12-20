@@ -5,6 +5,7 @@ import {
   grayToPixels,
   resize,
   richardsonLucy,
+  rotate90,
   toGray,
   unsharpMask,
   type Gray,
@@ -64,5 +65,19 @@ describe('estimateBlurSigma', () => {
       expect(est).toBeGreaterThan(sigma * 0.7);
       expect(est).toBeLessThan(sigma * 1.4);
     }
+  });
+});
+
+describe('rotate90', () => {
+  const g: Gray = { width: 3, height: 2, data: Float32Array.from([1, 2, 3, 4, 5, 6]) };
+  it('turns clockwise', () => {
+    // 1 2 3      4 1
+    // 4 5 6  ->  5 2
+    //            6 3
+    expect(rotate90(g, true)).toEqual({ width: 2, height: 3, data: Float32Array.from([4, 1, 5, 2, 6, 3]) });
+  });
+  it('turns counter-clockwise, and back', () => {
+    expect(rotate90(g, false)).toEqual({ width: 2, height: 3, data: Float32Array.from([3, 6, 2, 5, 1, 4]) });
+    expect(rotate90(rotate90(g, true), false)).toEqual(g);
   });
 });

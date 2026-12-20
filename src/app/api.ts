@@ -1,5 +1,6 @@
 import type { ParsedFields } from '../parse';
 import type { NutritionFacts, SanityIssue } from '../rules';
+import type { TextLine } from '../allergens/check';
 
 /** What POST /api/read returns (server/api.ts). */
 export interface ReadResponse {
@@ -9,6 +10,8 @@ export interface ReadResponse {
   issues: SanityIssue[];
   blurSigma: number;
   passes: string[];
+  /** Every line of text in the photo, for the allergen check (Mac server with Apple Vision only). */
+  lines?: TextLine[];
   engine: string;
   ms: number;
   width: number;

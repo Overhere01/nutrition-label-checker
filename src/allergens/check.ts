@@ -1,0 +1,189 @@
+/**
+ * The allergen check on what was read from a photo, ported from the Food Allergen Scanner app
+ * (AllergenCheck.swift, ScanResult.swift and Matcher.ingredientStatement). It is a reading aid: there is
+ * no "safe" result, and anything that makes the reading doubtful turns "none found" into "check carefully".
+ */
+import dictionary from './allergen_synonyms.json';
+import { ALLERGENS, type AllergenKey } from './allergens';
+import { Matcher, tokens, type Dictionary } from './matcher';
+
+/** One line of text read from the photo (Vision), with its lowest confidence and bounds (0..1, origin top-left). */
+export interface TextLine {
+  text: string;
+  confidence: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export { ALLERGENS, type AllergenKey } from './allergens';
+
+/**
+ * Lines at or below this confidence make the result amber. Vision's line confidences are coarse (mostly 0.3,
+ * 0.5 or 1.0); the allergen app counts only those below 0.5, but on a real ingredient photo a 0.5 line held
+ * "W.oat" for "Wheat", so 0.5 counts as hard to read here (docs/decisions.md).
+ */
+export const LOW_CONFIDENCE = 0.5;
+/** Text this close to the photo's edge may be cut off. */
+export const EDGE_MARGIN = 0.01;
+
+export interface Finding {
+  key: AllergenKey;
+  name: string;
+  /** The words as read, such as "whey" or "hheat". */
+  terms: string[];
+  /** Terms that are amber on their own: after a may-contain cue, or flagged (refined oil, misread, dairy claim). */
+  amberTerms: string[];
+  level: 'red' | 'amber';
+  /** Only found after "may contain", "made in a facility", ... */
+  precautionaryOnly: boolean;
+  /**
+   * Terms found outside the ingredient list (a badge, a claim, or list text the reading put out of order). Never
+   * dropped: they make the allergen amber when the list itself doesn't name it.
+   */
+  outsideTerms: string[];
+  /** Found only outside the ingredient list, so it is amber. */
+  onlyOutside: boolean;
+  notes: string[];
+}
+
+export type ReadingWarning = { kind: 'no-text' } | { kind: 'low-confidence'; lines: number } | { kind: 'cut-off' };
+
+/**
+ * contains: at least one plain match (red). check: only amber matches, or reading problems (amber).
+ * none-found: none of the chosen allergens in the ingredient list read (gray, never "safe").
+ * no-list: no ingredient list in the photo and nothing found, so nothing was really checked.
+ */
+export type AllergenState = 'contains' | 'check' | 'none-found' | 'no-list';
+
+export interface AllergenResult {
+  state: AllergenState;
+  findings: Finding[];
+  warnings: ReadingWarning[];
+  /** Whether an "Ingredients" heading was found; without one every line was checked. */
+  foundHeading: boolean;
+  /** Indices of the lines that were checked. */
+  checked: number[];
+}
+
+/** Notes for dictionary flags that need more than "check carefully" to make sense. */
+const FLAG_NOTES: Record<string, string> = {
+  coconut_tree_nut_review:
+    'The label lists coconut as a tree nut. The FDA stopped counting coconut as a tree nut in 2025, so many people ' +
+    'with a tree nut allergy can eat it. Check with your doctor if you react to coconut.',
+  negated_claim_review:
+    'The label names it in a \u201cdoes not contain\u201d or \u201cfree from\u201d statement. That\u2019s the maker\u2019s claim, ' +
+    'so check it, and check the ingredients for it too.',
+};
+
+let matcher: Matcher | null = null;
+const getMatcher = () => (matcher ??= new Matcher(dictionary as Dictionary));
+
+const HEADING = /(?:^\s*\W*|[^a-z])(ingredients?)\s*[:;]|^\s*\W*(ingredients?)\b/i;
+const DECLARATION = /^\s*\W*(contains\b|may (also )?contain|(made|produced|processed|manufactured|packaged) (in|on)|allergens?\b|allergy\b)/i;
+
+/** Where the word "Ingredients" starts in a heading line, else null. */
+function headingAt(line: string): number | null {
+  const m = HEADING.exec(line);
+  if (!m) return null;
+  const word = m[1] ?? m[2]!;
+  return m.index + m[0].toLowerCase().lastIndexOf(word.toLowerCase());
+}
+
+/**
+ * The ingredient statement, where matches count in full: from the "Ingredients" heading on, plus any earlier line that declares
+ * allergens ("Contains...", "May contain...", "Made in a facility..."). Without a heading, every line. The other
+ * lines are still checked by checkAllergens, as amber only, so text is never dropped silently.
+ */
+export function ingredientStatement(lines: string[]): { lines: string[]; indices: number[]; foundHeading: boolean } {
+  const start = lines.findIndex((l) => headingAt(l) !== null);
+  if (start < 0) return { lines, indices: lines.map((_, i) => i), foundHeading: false };
+  const kept: string[] = [];
+  const indices: number[] = [];
+  lines.forEach((line, i) => {
+    if (i < start) {
+      if (DECLARATION.test(line)) (kept.push(line), indices.push(i));
+    } else {
+      kept.push(i === start ? line.slice(headingAt(line)!) : line);
+      indices.push(i);
+    }
+  });
+  return { lines: kept, indices, foundHeading: true };
+}
+
+/**
+ * Joins lines the way the label prints them: labels wrap mid-sentence, so lines are joined with a space and a
+ * "may contain" cue covers the wrapped lines up to the label's own period. A line ending in a hyphenated word
+ * keeps its line break, so the matcher rejoins the word ("WH-" + "EAT").
+ */
+export function joinLines(lines: string[]): string {
+  let text = '';
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (!text) text = line;
+    else text += (/[\p{L}\p{N}]-$/u.test(text) ? '\n' : ' ') + line;
+  }
+  return text;
+}
+
+const unique = <T>(xs: T[]) => [...new Set(xs)];
+
+/** Checks the ingredient list read from a photo for the chosen allergens. */
+export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[]): AllergenResult {
+  const statement = ingredientStatement(read.map((l) => l.text));
+  const result = getMatcher().match(joinLines(statement.lines));
+  const flagged = new Set(result.amber.filter(([, f]) => f.length).map(([t]) => t));
+
+  // The rest of the photo's text, checked too, so nothing read is dropped silently (see Finding.outsideTerms).
+  const inStatement = new Set(statement.indices);
+  const rest = read.filter((_, i) => !inStatement.has(i)).map((l) => l.text);
+  const outside = rest.length ? getMatcher().match(joinLines(rest)) : null;
+
+  const findings: Finding[] = [];
+  for (const { key, name } of ALLERGENS) {
+    if (!chosen.includes(key)) continue;
+    const contains = result.contains[key] ?? [];
+    const mayContain = result.may_contain[key] ?? [];
+    const outsideTerms = unique([...(outside?.contains[key] ?? []), ...(outside?.may_contain[key] ?? [])]);
+    if (!contains.length && !mayContain.length && !outsideTerms.length) continue;
+    const red = new Set(contains.filter((t) => !flagged.has(t)));
+    const terms = unique([...contains, ...mayContain]);
+    const notes = unique(result.amber.filter(([t]) => terms.includes(t)).flatMap(([, f]) => f).flatMap((f) => FLAG_NOTES[f] ?? []));
+    findings.push({
+      key, name,
+      terms: terms.length ? terms : outsideTerms,
+      amberTerms: (terms.length ? terms : outsideTerms).filter((t) => !red.has(t)),
+      level: red.size ? 'red' : 'amber',
+      precautionaryOnly: contains.length === 0 && mayContain.length > 0,
+      outsideTerms,
+      onlyOutside: terms.length === 0,
+      notes,
+    });
+  }
+  findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1));
+
+  // Reading problems count only in the part that was checked.
+  const checked = statement.indices.map((i) => read[i]!);
+  const warnings: ReadingWarning[] = [];
+  if (!read.some((l) => tokens(l.text).length)) warnings.push({ kind: 'no-text' });
+  const low = checked.filter((l) => l.confidence <= LOW_CONFIDENCE).length;
+  if (low) warnings.push({ kind: 'low-confidence', lines: low });
+  if (checked.some((l) => l.minX < EDGE_MARGIN || l.minY < EDGE_MARGIN || l.maxX > 1 - EDGE_MARGIN || l.maxY > 1 - EDGE_MARGIN)) {
+    warnings.push({ kind: 'cut-off' });
+  }
+
+  // Red beats amber beats gray; reading problems turn gray into amber, never red into amber.
+  const hasList = statement.foundHeading || read.some((l) => DECLARATION.test(l.text));
+  const state: AllergenState = findings.some((f) => f.level === 'red')
+    ? 'contains'
+    : findings.length
+      ? 'check'
+      : !hasList
+        ? 'no-list'
+        : warnings.length
+          ? 'check'
+          : 'none-found';
+  return { state, findings, warnings, foundHeading: statement.foundHeading, checked: statement.indices };
+}

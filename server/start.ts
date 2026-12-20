@@ -49,7 +49,12 @@ if (PHONE) mkdirSync(CERTS, { recursive: true, mode: 0o700 });
 const pairing = PHONE
   ? createPairing(CERTS + 'device-key', (code) => console.log(`New pairing code: ${code}`))
   : undefined;
-const api = createApi({ engine, recognize: ocr.recognizePixels, ...(pairing ? { pairing } : {}) });
+const api = createApi({
+  engine,
+  recognize: ocr.recognizePixels,
+  ...(ocr.readLines ? { readLines: ocr.readLines } : {}),
+  ...(pairing ? { pairing } : {}),
+});
 
 let page: (req: IncomingMessage, res: ServerResponse) => void;
 let closePage = async () => {};

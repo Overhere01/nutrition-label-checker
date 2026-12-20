@@ -36,8 +36,7 @@ function engineFingerprint(engine: OcrEngine): string {
   return `tesseract:${version}:psm6:eng-4.0.0_best_int`;
 }
 
-export function cachedRecognize(engine: OcrEngine, recognize: Recognize): CachedRecognize {
-  const stats = { hits: 0, misses: 0 };
+export function cachedRecognize(engine: OcrEngine, recognize: Recognize, stats = { hits: 0, misses: 0 }): CachedRecognize {
   if (!cacheEnabled()) {
     return { recognize: async (p) => (stats.misses++, recognize(p)), stats };
   }

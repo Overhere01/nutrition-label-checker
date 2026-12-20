@@ -54,6 +54,20 @@ describe('local API', () => {
     expect(body.fields.calories!.confidence).toBeGreaterThan(0.9);
     expect(body.engine).toBe('fake');
     expect(body.passes[0]).toBe('original');
+    expect(body.lines).toBeUndefined(); // no line reader, no lines
+  });
+
+  it('adds the text lines for the allergen check when the engine gives them', async () => {
+    const line = { text: 'Ingredients: wheat flour', confidence: 0.9, minX: 0.1, minY: 0.1, maxX: 0.9, maxY: 0.2 };
+    const api = createApi({ engine: 'fake', recognize: async () => LABEL, readLines: async () => [line] });
+    const s = createServer(async (req, res) => void (await api(req, res)));
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    try {
+      const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/api/read`, { method: 'POST', body: png(200, 200) });
+      expect(((await r.json()) as ReadResponse).lines).toEqual([line]);
+    } finally {
+      await new Promise<void>((r) => s.close(() => r()));
+    }
   });
 
   it('scales big photos to a 2000 px long edge', async () => {

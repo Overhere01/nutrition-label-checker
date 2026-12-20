@@ -300,3 +300,75 @@ Apple Vision. A GitHub Actions workflow deploys it to Pages on every push to mai
   the page, which passes it to Tesseract's own worker; that avoids starting a worker from a worker,
   which not every browser supports. On the blurry bread photo the longest freeze went from
   1,980 ms to 8 ms (10 long tasks, 2.9 s blocked → none), with identical values and time.
+
+## Allergens, Mac version (2026-12-19)
+
+The Mac version checks a photo of the ingredient list for the user's allergens, reusing the Food Allergen
+Scanner project's work: its synonym dictionary (`src/allergens/allergen_synonyms.json`, 1,639 terms mapped to
+the nine FDA major allergens, 276 overrides, ODbL) and a TypeScript port of its reference matcher
+(`src/allergens/matcher.ts`). The browser-only version leaves the feature, and the dictionary, out of its
+build: its reader gets 62% of nutrition values right on real photos (59% before the next section's
+changes), too few for allergens.
+
+- **Same answers as the reference.** `eval/allergens/parity.ts` runs matcher.py and the port on all 4,051
+  products of that project's text test set plus the 43 texts in its test_matcher.py: 4,094/4,094 identical.
+  On that set the matcher finds 96-100% of allergens per allergen with 95-98% precision (that project's
+  README; agreement with Open Food Facts, which shares the taxonomy).
+- **Reading.** The server makes one more Apple Vision pass on the photo and returns Vision's own text lines
+  with confidence and position; the check runs in the page, so the allergen choice never leaves the device.
+  The Vision helper's nutrition text is unchanged (identical on 30 real photos), but its source changed, so
+  the OCR cache re-reads once.
+- **What is checked.** As in the allergen app: from the "Ingredients" heading on, plus earlier "Contains" or
+  "May contain" lines; red for a plain match, amber for may-contain wording, flagged terms (misreads, refined
+  oils, dairy and "-free" claims) or reading problems; gray only when nothing was found, and never "safe".
+- **Two changes from the allergen app, both from real photos:**
+  - Text outside the ingredient list is checked too, as amber ("found outside the ingredient list"). On a
+    tilted chocolate photo, row-merged lines put "ALMONDS…, SOY LECITHIN" before "INGREDIENTS", the
+    heading rule dropped them, and the result was gray. Vision's own lines (instead of the rows the nutrition
+    reader builds) fixed that photo; the amber rule makes sure no read text is ever dropped.
+  - Lines at confidence 0.5 count as hard to read (the allergen app: below 0.5). Vision's line confidences
+    are coarse (0.3, 0.5, 1.0), and a 0.5 line held "W.oat" for "Wheat".
+  - A photo with no ingredient list and no allergen words says "No ingredient list found" instead of gray.
+- **Real ingredient photos** (`eval/allergens/photos.ts`: 34 Open Food Facts products from that project's
+  test split, ingredient photo vs the same product's typed ingredient text, all nine allergens): 82 of 88
+  allergens in the typed text were also found in the photo (93%). The 6 misses: 4 on a photo where the
+  ingredient text is unreadable (the result says no list was found), "W.oat" for "Wheat", and "soybeon" for
+  "soybean" (that result was amber for other allergens). No photo was gray while missing an allergen.
+  27 allergens were found only in the photo, mostly facility statements the typed text leaves out.
+- **Matcher fix, ported from the reference (same day).** Two flaws found on these photos were fixed in
+  matcher.py and its Swift port, then here: a phrase no longer spans a comma, semicolon, colon or bracket
+  unless the dictionary term has punctuation there ("Soy, Milk" was "soy milk", missing milk), and allergens
+  named after "contains none of", "does not contain", "free of/from" or "made without" are amber
+  (`negated_claim_review`, with a note in the app) instead of red. Parity: 4,111/4,111 texts (the test set
+  plus test_matcher.py's 60 texts), and 68/68 texts read from the photos. On the photos, the spice mix's
+  facility line now finds milk, and the Candy Necklace's "contains none of the following" is amber, not
+  red for eight allergens. Still open in the reference: a negation list split by semicolons ("free of
+  milk; eggs") loses its scope at the semicolon.
+
+## Browser reader accuracy (2026-12-19)
+
+Measured with `OCR_ENGINE=tesseract npm run eval:real` on the 227 audited real photos (same model and
+settings as the browser reader). `CONCURRENCY=n` now reads n photos at once, each with its own engine, so
+a full Tesseract run takes about 7 minutes. Each engine's reading options live in `src/ocr/engines.ts`,
+used by the evals, the browser reader and the server, so all three measure and run the same thing.
+
+| Tesseract, real photos | Correct | Wrong | Missing |
+|---|---|---|---|
+| Before | 1,435 (59%) | 322 | 658 |
+| + turn sideways photos | 1,487 (62%) | 331 | 597 |
+| + enlarge photos under 1,400 px | 1,503 (62%) | 317 | 595 |
+| + two parser fixes | 1,505 (62%) | 315 | 595 |
+
+- **Turning** (`tryRotations`): when the first read finds fewer than 6 values, one plain pass with the
+  photo turned a quarter each way; if one reads at least 2 more values, the photo is read turned. Vision
+  finds rotated text itself, Tesseract returns noise. 7 photos were turned, reading 52 of 81 values.
+- **Enlarging** (`minLongEdge`): Tesseract reads small text poorly ("0g" as "9"). Enlarging to 2,000 px
+  read a little more (1,511, 293 wrong) but grew 140 sharp photos about 4× in pixels, so about 4× the
+  reading time in the browser; 1,400 px kept two-thirds of the gain. In the browser a small sideways photo
+  read in 5.4 s, a sideways one 3.9 s.
+- **Parser** (shared, so Vision was re-measured: unchanged at 2,139/2,415, 74 wrong, 6 wrong at ≥0.8):
+  calories no label can print lose a last digit that is a table line ("160|" read as 1601 → 160); and a
+  last "3" or "8" with no unit is read as the "g" when the printed %DV agrees ("223 8%" → 22 g).
+- Still the main losses: wrong digits in noisy reads and whole photos Tesseract can't read (8 photos
+  with nothing read). The page keeps asking people to check every value.
+

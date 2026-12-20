@@ -1,4 +1,4 @@
-import { checkNumbers, type SanityIssue } from '../rules/sanity';
+import { checkNumbers, isLabelCalorieValue, type SanityIssue } from '../rules/sanity';
 import type { NutrientField, NutritionFacts } from '../rules/types';
 import { editDistance, fuzzyFindAll, maxEditsFor } from './fuzzy';
 import { DECOYS, FIELDS, type FieldSpec, type Unit } from './labels';
@@ -59,6 +59,8 @@ interface Amount {
   percentDailyValue?: number;
   /** When a trailing "9" was read as "g": the value as printed, in case the %DV says it was right. */
   asPrinted?: number;
+  /** When the token ends in "3" or "8" with no unit: the value without it, in case the %DV says that digit was the "g". */
+  withoutLastDigit?: number;
 }
 
 /**
@@ -535,6 +537,19 @@ function toAmount(token: string, unitText: string | undefined, spec: FieldSpec, 
     penalty += 0.08 * num.substitutions;
     notes.push(`read look-alike characters in "${token}" as digits`);
   }
+  // "22g" is also read as "223" or "228". Only the %DV can tell, so keep the shorter reading for applyDailyValue.
+  let withoutLastDigit: number | undefined;
+  if (!unit && spec.unit === 'g' && /[0-9OoIl|][38]$/.test(token)) withoutLastDigit = parseOcrNumber(token.slice(0, -1))?.value;
+  // A table rule after the calories ("160|") is read as a digit: 1601. Labels round calories (steps of 5
+  // up to 50, then 10), so a value no label can print loses its last digit when what's left is one.
+  if (spec.unit === 'kcal' && !isLabelCalorieValue(num.value) && /[0-9OoIl|]{3,}$/.test(token)) {
+    const shorter = parseOcrNumber(token.slice(0, -1));
+    if (shorter && shorter.value >= 10 && isLabelCalorieValue(shorter.value)) {
+      notes.push(`"${token}" isn't a calorie value a label can print; read it as ${shorter.value} (last character a table line)`);
+      penalty += 0.15;
+      num = shorter;
+    }
+  }
 
   if (spec.unit === 'g' || spec.unit === 'mg') {
     if (!unit) {
@@ -557,6 +572,7 @@ function toAmount(token: string, unitText: string | undefined, spec: FieldSpec, 
   }
   const amount: Amount = { value, unit, notes, penalty, length: 0 };
   if (asPrinted !== undefined) amount.asPrinted = asPrinted;
+  if (withoutLastDigit !== undefined && !lessThan) amount.withoutLastDigit = withoutLastDigit;
   return amount;
 }
 
@@ -585,6 +601,14 @@ function applyDailyValue(amount: Amount, spec: FieldSpec, pctToken: string): voi
     amount.notes = amount.notes.filter((n) => !n.startsWith('read trailing'));
     amount.notes.push('no unit after the value');
     amount.penalty -= 0.05;
+  }
+  if (amount.withoutLastDigit !== undefined && !agrees(amount.value) && agrees(amount.withoutLastDigit)) {
+    // The %DV says the last digit was the "g" ("223 8%" is 22g at 8%).
+    amount.notes = amount.notes.filter((n) => n !== 'no unit after the value');
+    amount.notes.push(`read the last digit of ${amount.value} as "g": ${amount.withoutLastDigit}g matches ${pct.value}% DV`);
+    amount.value = amount.withoutLastDigit;
+    amount.unit = 'g';
+    amount.penalty += 0.1 - 0.15;
   }
   if (agrees(amount.value)) {
     amount.penalty -= 0.04;

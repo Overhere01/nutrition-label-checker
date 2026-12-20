@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import type { TextLine } from '../../../src/allergens/check';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOURCE = join(here, 'VisionOCR.swift');
@@ -12,6 +13,8 @@ const BINARY = join(here, '..', '..', '..', 'node_modules', '.cache', 'vision-oc
 export interface VisionResult {
   text: string;
   confidence: number;
+  /** Vision's own text lines, top to bottom, with confidence and normalized bounds (origin top-left). */
+  lines: TextLine[];
 }
 
 export function visionAvailable(): boolean {
@@ -44,7 +47,7 @@ export class VisionOcr {
       if (!next) return;
       const reply = JSON.parse(line) as Partial<VisionResult> & { error?: string };
       if (reply.error !== undefined) next.reject(new Error(`Vision: ${reply.error}`));
-      else next.resolve({ text: reply.text ?? '', confidence: reply.confidence ?? 0 });
+      else next.resolve({ text: reply.text ?? '', confidence: reply.confidence ?? 0, lines: reply.lines ?? [] });
     });
     this.child.on('exit', (code) => {
       for (const p of this.pending.splice(0)) p.reject(new Error(`Vision helper exited with code ${code}`));

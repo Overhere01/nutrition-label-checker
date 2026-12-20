@@ -71,4 +71,28 @@ describe('readLabel', () => {
     expect(ocr.seen).toHaveLength(1);
     expect(r.passes).toEqual(['original']);
   });
+
+  it('turns a sideways photo when that reads clearly more, then reads it turned', async () => {
+    const panel = 'Calories 230\nTotal Fat 8g 10%\nSodium 160mg 7%\nTotal Carbohydrate 37g 13%\nDietary Fiber 4g 14%\nProtein 3g';
+    // Upright: noise. Clockwise: noise. Counter-clockwise: the panel. Then the full read of the turned photo.
+    const ocr = fakeOcr(['Sa ME', '', panel, panel]);
+    const r = await readLabel(grayToPixels(sharpImage()), ocr.recognize, { tryRotations: true });
+    expect(r.passes).toEqual(['rotated', 'original']);
+    expect(ocr.seen.map((p) => [p.width, p.height])).toEqual([[200, 60], [60, 200], [60, 200], [60, 200]]);
+    expect(r.facts.calories).toBe(230);
+  });
+
+  it('keeps the upright photo when turning reads no better', async () => {
+    const ocr = fakeOcr(['Calories 230', 'Protein 3g', '', '']);
+    const r = await readLabel(grayToPixels(sharpImage()), ocr.recognize, { tryRotations: true, sparseThreshold: 6 });
+    expect(r.passes[0]).toBe('original');
+    expect(r.passes).not.toContain('rotated');
+  });
+
+  it('enlarges a small photo before reading', async () => {
+    const ocr = fakeOcr(['Calories 230']);
+    const r = await readLabel(grayToPixels(sharpImage()), ocr.recognize, { minLongEdge: 500, sparseThreshold: 0 });
+    expect(r.passes).toEqual(['upscaled', 'original']);
+    expect(ocr.seen[0]!.width).toBe(500);
+  });
 });

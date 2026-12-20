@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import { checkAllergens, ingredientStatement, joinLines, type TextLine } from './check';
+
+/** Lines well inside the photo, read with good confidence. */
+const lines = (...texts: string[]): TextLine[] =>
+  texts.map((text, i) => ({ text, confidence: 0.95, minX: 0.1, maxX: 0.9, minY: 0.1 + i * 0.05, maxY: 0.14 + i * 0.05 }));
+const ALL = ['milk', 'eggs', 'fish', 'crustacean_shellfish', 'tree_nuts', 'peanuts', 'wheat', 'soybeans', 'sesame'] as const;
+
+describe('checkAllergens', () => {
+  it('finds other names for an allergen', () => {
+    const r = checkAllergens(lines('INGREDIENTS: SUGAR, WHEY, SALT.'), ['milk']);
+    expect(r.state).toBe('contains');
+    expect(r.findings).toMatchObject([{ key: 'milk', terms: ['whey'], level: 'red' }]);
+  });
+
+  it('only reports the chosen allergens', () => {
+    const r = checkAllergens(lines('Ingredients: wheat flour, whey.'), ['eggs']);
+    expect(r.state).toBe('none-found');
+    expect(r.findings).toEqual([]);
+  });
+
+  it('makes may-contain lines amber, even when they wrap', () => {
+    const r = checkAllergens(lines('Ingredients: sugar, cocoa butter.', 'May contain almonds and', 'peanuts.'), ALL);
+    expect(r.state).toBe('check');
+    expect(r.findings.map((f) => [f.key, f.level, f.precautionaryOnly])).toEqual([
+      ['tree_nuts', 'amber', true],
+      ['peanuts', 'amber', true],
+    ]);
+  });
+
+  it('counts badges above the ingredient list as amber only', () => {
+    const r = checkAllergens(lines('Made with real butter!', 'Protein 3g', 'Ingredients: oats, water, salt.'), ALL);
+    expect(r.foundHeading).toBe(true);
+    expect(r.state).toBe('check');
+    expect(r.findings).toMatchObject([{ key: 'milk', level: 'amber', onlyOutside: true, terms: ['butter'] }]);
+  });
+
+  it('never drops list text that the reading put before the heading', () => {
+    // A tilted photo: the second printed line came out before the "Ingredients" line.
+    const r = checkAllergens(lines('ROASTED SLICED ALMONDS, SOY LECITHIN.', 'INGREDIENTS: CHOCOLATE LIQUOR, CANE SUGAR,', 'SEA SALT.'), ALL);
+    expect(r.state).toBe('check');
+    expect(r.findings.map((f) => [f.key, f.level, f.onlyOutside])).toEqual([
+      ['tree_nuts', 'amber', true],
+      ['soybeans', 'amber', true],
+    ]);
+  });
+
+  it('keeps a red match in the list red when the same allergen is also outside it', () => {
+    const r = checkAllergens(lines('Rich in milk!', 'Ingredients: whey, sugar.'), ['milk']);
+    expect(r.findings).toMatchObject([{ level: 'red', terms: ['whey'], outsideTerms: ['milk'], onlyOutside: false }]);
+  });
+
+  it('gives none found for a list without the allergens, nutrition facts above it', () => {
+    expect(checkAllergens(lines('Nutrition Facts', 'Protein 3g', 'Ingredients: oats, water, salt.'), ALL).state).toBe('none-found');
+  });
+
+  it('keeps a Contains line printed above the list', () => {
+    const r = checkAllergens(lines('CONTAINS: MILK.', 'Nutrition Facts', 'Ingredients: sugar.'), ['milk']);
+    expect(r.state).toBe('contains');
+  });
+
+  it('rejoins a word hyphenated across lines', () => {
+    expect(joinLines(['Ingredients: WH-', 'EAT flour'])).toBe('Ingredients: WH-\nEAT flour');
+    expect(checkAllergens(lines('Ingredients: enriched WH-', 'EAT flour.'), ['wheat']).state).toBe('contains');
+  });
+
+  it('never says none found for a photo without an ingredient list', () => {
+    const r = checkAllergens(lines('Nutrition Facts', 'Calories 120', 'Total Fat 3g'), ALL);
+    expect(r.state).toBe('no-list');
+  });
+
+  it('still reports what it finds when there is no heading', () => {
+    expect(checkAllergens(lines('Wheat flour, sugar, eggs'), ['eggs']).state).toBe('contains');
+  });
+
+  it('turns none found into check carefully for hard-to-read or cut-off lines', () => {
+    const hard = lines('Ingredients: oats, water.');
+    hard[0]!.confidence = 0.5; // Vision's middle value: a real photo's "W.oat" for "Wheat" came at 0.5
+    expect(checkAllergens(hard, ALL)).toMatchObject({ state: 'check', warnings: [{ kind: 'low-confidence', lines: 1 }] });
+    const edge = lines('Ingredients: oats, water.');
+    edge[0]!.maxX = 1;
+    expect(checkAllergens(edge, ALL)).toMatchObject({ state: 'check', warnings: [{ kind: 'cut-off' }] });
+  });
+
+  it('never turns red into amber because of a reading problem', () => {
+    const r = lines('Ingredients: milk.');
+    r[0]!.confidence = 0.2;
+    expect(checkAllergens(r, ['milk']).state).toBe('contains');
+  });
+
+  it('ignores reading problems outside the ingredient list', () => {
+    const r = lines('Blurry photo of a mountain', 'Ingredients: oats.');
+    r[0]!.confidence = 0.1;
+    r[0]!.minY = 0;
+    expect(checkAllergens(r, ALL).state).toBe('none-found');
+  });
+
+  it('shows dairy claims and misreads as amber, not red', () => {
+    expect(checkAllergens(lines('Ingredients: non-dairy creamer (corn syrup).'), ['milk']).findings[0]?.level).toBe('amber');
+    expect(checkAllergens(lines('Ingredients: hheat flour.'), ['wheat']).findings[0]).toMatchObject({ level: 'amber', terms: ['hheat flour'] });
+  });
+
+  it('explains coconut listed as a tree nut', () => {
+    const f = checkAllergens(lines('Contains: Tree Nuts (Coconut).'), ['tree_nuts']).findings[0];
+    expect(f?.level).toBe('amber');
+    expect(f?.notes[0]).toMatch(/coconut/);
+  });
+
+  it('reads "Soy, Milk" as soy and milk, not "soy milk"', () => {
+    const r = checkAllergens(lines('Ingredients: sugar. Made in a facility that processes peanuts, soy, milk and wheat.'), ['milk', 'soybeans']);
+    expect(r.findings.map((f) => f.key).sort()).toEqual(['milk', 'soybeans']);
+  });
+
+  it('shows allergens named in a "contains none of" statement as amber, with a note', () => {
+    const r = checkAllergens(lines('Ingredients: dextrose, sugar.', 'This product contains none of the following: Milk, Egg, Peanuts.'), ['milk', 'peanuts']);
+    expect(r.state).toBe('check');
+    expect(r.findings.map((f) => f.level)).toEqual(['amber', 'amber']);
+    expect(r.findings[0]?.notes.join(' ')).toMatch(/free from/);
+  });
+
+  it('keeps an allergen red when it is an ingredient as well as in a "free from" claim', () => {
+    expect(checkAllergens(lines('Ingredients: milk, sugar. Free from peanuts and milk.'), ['milk']).state).toBe('contains');
+  });
+
+  it('says when no text was read', () => {
+    expect(checkAllergens([], ALL)).toMatchObject({ state: 'no-list', warnings: [{ kind: 'no-text' }] });
+  });
+});
+
+describe('ingredientStatement', () => {
+  it('starts at the word Ingredients', () => {
+    expect(ingredientStatement(['Net wt 12oz INGREDIENTS: corn', 'salt'])).toEqual({
+      lines: ['INGREDIENTS: corn', 'salt'], indices: [0, 1], foundHeading: true,
+    });
+  });
+});
+
+describe('parseProfile', () => {
+  it('keeps known allergens in list order and drops anything else', async () => {
+    const { parseProfile } = await import('./profile');
+    expect(parseProfile('["sesame","milk","gluten",3]')).toEqual(['milk', 'sesame']);
+    expect(parseProfile('{"milk":true}')).toEqual([]);
+    expect(parseProfile('not json')).toEqual([]);
+    expect(parseProfile(null)).toEqual([]);
+  });
+});

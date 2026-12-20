@@ -63,6 +63,21 @@ export function resize(g: Gray, scale: number): Gray {
   return { width, height, data: out };
 }
 
+/** Rotates a quarter turn: clockwise when `clockwise`, else counter-clockwise. */
+export function rotate90(g: Gray, clockwise: boolean): Gray {
+  const { width: w, height: h } = g;
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // Clockwise: source (x, y) lands at (h-1-y, x) in an h-wide image.
+      const nx = clockwise ? h - 1 - y : y;
+      const ny = clockwise ? x : w - 1 - x;
+      out[ny * h + nx] = g.data[y * w + x]!;
+    }
+  }
+  return { width: h, height: w, data: out };
+}
+
 /** Gaussian blur approximated by three box blurs (Kovesi). */
 export function gaussianBlurGray(g: Gray, sigma: number): Gray {
   const n = 3;

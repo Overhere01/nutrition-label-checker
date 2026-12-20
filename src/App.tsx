@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { health, pair, readPhoto, type ReadResponse } from './app/api';
 import { evaluate, GRAIN_EXAMPLES, trustOf, type Evaluation, type Settings } from './app/evaluate';
 import { loadSettings, saveSettings } from './app/storage';
+import { loadProfile, saveProfile } from './allergens/profile';
 import { useInstallPrompt } from './app/install';
 import type { NutrientField, NutritionFacts } from './rules';
 import './app/app.css';
@@ -11,6 +12,13 @@ const IN_BROWSER = import.meta.env.VITE_READER === 'browser';
 const readWithReader = IN_BROWSER
   ? async (file: Blob) => (await import('./app/browserReader')).readPhotoInBrowser(file)
   : readPhoto;
+
+/**
+ * Allergen checking runs only in the Mac build, where Apple Vision reads the ingredient list. In the browser
+ * build IN_BROWSER is a constant true, so these imports (and the allergen dictionary) are left out of it.
+ */
+const AllergenChoices = IN_BROWSER ? null : lazy(async () => ({ default: (await import('./app/Allergens')).AllergenChoices }));
+const AllergenResultCard = IN_BROWSER ? null : lazy(async () => ({ default: (await import('./app/Allergens')).AllergenResultCard }));
 
 /** Rows of the values table, in label order. */
 const ROWS: { field: NutrientField; label: string; unit: string; indent?: boolean }[] = [
@@ -47,9 +55,13 @@ export function App() {
   /** Values as shown: read from the photo, then edited. Kept as text so a half-typed "1." survives. */
   const [values, setValues] = useState<Partial<Record<NutrientField, string>>>({});
   const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [allergens, setAllergens] = useState(() => (IN_BROWSER ? [] : loadProfile()));
   const install = useInstallPrompt();
 
   useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => {
+    if (!IN_BROWSER) saveProfile(allergens);
+  }, [allergens]);
 
   /** Asks the local server whether it can read photos; again whenever the network or the window comes back. */
   const checkServer = useCallback(() => {
@@ -128,7 +140,10 @@ export function App() {
             </button>
           )}
         </div>
-        <p className="lede">Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories.</p>
+        <p className="lede">
+          Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories
+          {IN_BROWSER ? '.' : ', or the ingredient list to check it for your allergens.'}
+        </p>
         <p className="engine" aria-live="polite">
           {IN_BROWSER ? (
             <>
@@ -160,10 +175,20 @@ export function App() {
             </p>
           )}
           {result && <ReadSummary read={result} />}
+          {AllergenChoices && (
+            <Suspense fallback={null}>
+              <AllergenChoices chosen={allergens} onChange={setAllergens} />
+            </Suspense>
+          )}
           <SettingsPanel settings={settings} onChange={setSettings} />
         </section>
 
         <section className="column" aria-label="Results">
+          {AllergenResultCard && result && (
+            <Suspense fallback={null}>
+              <AllergenResultCard lines={result.lines} chosen={allergens} />
+            </Suspense>
+          )}
           {showResults ? (
             <>
               <Verdicts evaluation={evaluation} settings={settings} />
@@ -302,11 +327,14 @@ function ReadSummary({ read }: { read: ReadResponse }) {
     const f = read.fields[r.field];
     return f !== undefined && trustOf(f.confidence) !== 'high';
   }).length;
+  // Enlarging and turning are one-off steps, not extra readings.
+  const readings = read.passes.filter((p) => p !== 'upscaled' && p !== 'rotated').length;
   const how = read.passes.includes('tiles') ? 'the label looked small in the photo' : 'the photo looked blurry';
   return (
     <p className="summary">
       Read {found} of {ROWS.length} values in {(read.ms / 1000).toFixed(1)} s{toCheck > 0 && <>, {toCheck} worth checking</>}.
-      {read.passes.length > 1 && <> It was read several ways because {how}.</>}
+      {read.passes.includes('rotated') && <> The photo was turned because the label was sideways.</>}
+      {readings > 1 && <> It was read several ways because {how}.</>}
     </p>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNutritionFacts } from './parser';
+import { parseNutritionFacts, readFields } from './parser';
 import { cleanCereal, messyCereal, oldFormatCrackers } from './__fixtures__/texts';
 import type { NutritionFacts } from '../rules/types';
 
@@ -350,5 +350,28 @@ describe('parseNutritionFacts: messy OCR', () => {
       expect(f.confidence).toBeGreaterThanOrEqual(0.05);
       expect(f.confidence).toBeLessThanOrEqual(0.99);
     }
+  });
+});
+
+describe('misreads the label rules can catch', () => {
+  it('drops a table line read as a last calorie digit', () => {
+    const r = readFields('Calories 1601\nTotal Fat 8g 10%');
+    expect(r.calories?.value).toBe(160);
+    expect(r.calories?.notes.join()).toMatch(/table line/);
+  });
+
+  it('keeps calories a label can print', () => {
+    expect(readFields('Calories 1600').calories?.value).toBe(1600);
+    expect(readFields('Calories 45').calories?.value).toBe(45);
+  });
+
+  it('reads a last "3" or "8" as the "g" when the %DV says so', () => {
+    expect(readFields('Total Carbohydrate 223 8%').totalCarbohydrateG?.value).toBe(22);
+    expect(readFields('Total Carbohydrate 148 5%').totalCarbohydrateG?.value).toBe(14);
+  });
+
+  it('keeps a real last 3 or 8 that the %DV confirms', () => {
+    expect(readFields('Total Carbohydrate 38 14%').totalCarbohydrateG?.value).toBe(38);
+    expect(readFields('Dietary Fiber 3 11%').dietaryFiberG?.value).toBe(3);
   });
 });

@@ -2,7 +2,8 @@
 
 Reads a photo of a US Nutrition Facts panel and checks the numbers against simple
 rules: the 10:1 carbohydrate-to-fiber rule for grain products, a daily added-sugar
-budget, and the share of daily calories per serving.
+budget, and the share of daily calories per serving. The Mac version also checks a photo of the
+ingredient list for the allergens you choose (see [Allergens](#allergens-mac-version)).
 
 **Try it in your browser:** https://overhere01.github.io/nutrition-label-checker/ — photos are
 read on your device and never uploaded. That version uses Tesseract in the browser, which misses
@@ -41,6 +42,24 @@ just run `npm run app:phone` on the Mac whenever you want to use the phone.
 the Xcode command line tools; Tesseract elsewhere, which is much weaker on real photos). Check
 any value marked *check* or *low* against the label, fix it in the table, and the verdicts update.
 
+## Allergens (Mac version)
+
+Tick your allergens under **Your allergens** (the nine FDA major allergens; the choice stays on
+the device), then photograph the ingredient list. The app checks the list, from the word
+"Ingredients" on plus any "Contains" or "May contain" line, for the allergens and their other
+names ("whey" means milk), using the dictionary and matcher of the Food Allergen Scanner project.
+
+- **Red, "Contains":** a plain match in the ingredients or a Contains line.
+- **Amber, "Check carefully":** only in a "may contain" or facility statement, or a term that may
+  not count (a likely misread, a highly refined oil, "dairy-free"), or part of the list was hard
+  to read or touches the photo's edge.
+- **Gray:** none of your allergens in the text read. It never says "safe".
+- No ingredient list in the photo (a nutrition panel alone) says so instead of gray.
+
+It's a reading aid, not medical advice: always read the full label. Only the Mac version has it;
+the browser version's reader isn't accurate enough yet. "Text the app read" shows every line
+read, with matches marked, so you can check the reading.
+
 ## Layout
 
 - `server/`: the local server for the app; serves the build and `POST /api/read`, which turns a photo into fields.
@@ -48,6 +67,8 @@ any value marked *check* or *low* against the label, fix it in the table, and th
 - `public/manifest.webmanifest`, `public/icons/`: install metadata; `npm run icons` redraws the icons.
 - `src/app/`: the app's API client, styles and the glue between the values and the rules.
 
+- `src/allergens/`: the allergen dictionary (`allergen_synonyms.json`), the matcher (a port of the
+  Food Allergen Scanner's reference matcher) and the check behind the red/amber/gray result.
 - `src/rules/`: the rules engine. Pure functions, no I/O.
 - `src/image/`: image filters for OCR (sharpening, deconvolution, blur estimate). Pure, browser-safe.
 - `src/ocr/`: `readLabel`, the image → fields pipeline; sharpens and votes when the image is blurry.
@@ -69,7 +90,10 @@ npm run test:unit # unit tests only
 npm run eval:ocr  # OCR accuracy report per sample and field; full run in eval/out/
 npm run fetch:off -- 80  # download real label photos + values from Open Food Facts (eval/real/off/, gitignored)
 npm run eval:real # score the pipeline on those photos, using the hand audit in eval/real/audit.json
+                  # (OCR_ENGINE=tesseract for the browser reader; CONCURRENCY=12 reads 12 photos at once)
                   # (both evals reuse OCR results from eval/out/ocr-cache/; OCR_CACHE=0 for fresh OCR)
+npx tsx eval/allergens/parity.ts <food-allergen-scanner>  # the allergen matcher gives matcher.py's output
+npx tsx eval/allergens/photos.ts run  # allergens found in real ingredient photos vs their typed text
 npm run typecheck # strict TypeScript
 npm run samples   # regenerate public/samples/
 npm run app:dev   # the app with live reload (no service worker)
@@ -84,5 +108,8 @@ nutrition values from [Open Food Facts](https://world.openfoodfacts.org), whose 
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); the label photos it refers
 to (CC BY-SA) are not in this repository: `npm run fetch:off` downloads them. The panels in
 `public/samples/` are synthetic, drawn by `eval/generate/`.
+
+`src/allergens/allergen_synonyms.json` is derived from Open Food Facts' ingredient and allergen
+taxonomies and is under the Open Database License (see `src/allergens/DATA-LICENSE.md`), not MIT.
 
 Not medical advice. Values read from a photo can be wrong; the app shows how sure it is about each.

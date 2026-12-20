@@ -9,6 +9,7 @@
  * Messages out: { type: 'ocr', id, image } | { type: 'done', id, result } | { type: 'error', id, message }
  */
 import type { Pixels } from '../image/filters';
+import { readOptionsFor } from '../ocr/engines';
 import { readLabel, type ReadLabelResult } from '../ocr/pipeline';
 
 export type ToWorker =
@@ -46,7 +47,7 @@ self.onmessage = async (event: MessageEvent<ToWorker>) => {
     return;
   }
   try {
-    post({ type: 'done', id: msg.id, result: await readLabel(msg.pixels, recognize) });
+    post({ type: 'done', id: msg.id, result: await readLabel(msg.pixels, recognize, readOptionsFor('tesseract')) });
   } catch (err) {
     post({ type: 'error', id: msg.id, message: (err as Error).message });
   }

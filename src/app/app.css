@@ -543,3 +543,65 @@ input.code {
   border: 1px solid #c4ccd4;
   border-radius: 6px;
 }
+
+/* Allergens (Mac version) */
+.allergen-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+.allergen-choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.allergen-choice input {
+  margin-top: 0.25rem;
+}
+.allergen-choice .help,
+.findings .help {
+  display: block;
+}
+.allergen-result {
+  margin-bottom: 1rem;
+}
+.findings,
+.warnings {
+  margin: 0.5rem 0;
+  padding-left: 1.2rem;
+}
+.findings li,
+.warnings li {
+  margin-bottom: 0.35rem;
+}
+.warn-text {
+  color: var(--warn);
+}
+.text-read {
+  margin-top: 0.5rem;
+}
+.text-read ol {
+  list-style: none;
+  padding: 0.5rem;
+  margin: 0.5rem 0 0;
+  background: #fff;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+.text-read li.skipped {
+  color: #8a8f98;
+}
+.text-read li.hard {
+  text-decoration: underline dotted;
+}
+.mark-red {
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-weight: 600;
+}
+.mark-amber {
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}

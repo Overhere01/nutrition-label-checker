@@ -6,7 +6,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Pixels } from '../src/image/filters';
+import { readOptionsFor } from '../src/ocr/engines';
 import { readLabel, type ReadLabelResult, type Recognize } from '../src/ocr/pipeline';
+import type { TextLine } from '../src/allergens/check';
 import type { Pairing } from './pairing';
 
 /** Photos are scaled to this long edge, as in the real-photo eval. */
@@ -15,6 +17,8 @@ export const MAX_EDGE = 2000;
 export const MAX_BYTES = 25 * 1024 * 1024;
 
 export interface ReadResponse extends ReadLabelResult {
+  /** Every line of text in the photo, for the allergen check in the app. Only when the engine gives lines (Vision). */
+  lines?: TextLine[];
   engine: string;
   ms: number;
   width: number;
@@ -24,11 +28,13 @@ export interface ReadResponse extends ReadLabelResult {
 export interface ApiOptions {
   engine: string;
   recognize: Recognize;
+  /** Reads the photo's text as lines for the allergen check; without it, responses carry no lines. */
+  readLines?: (image: Pixels) => Promise<TextLine[]>;
   /** Who may read photos. Without it everyone may: only for a server on loopback. */
   pairing?: Pairing;
 }
 
-export function createApi({ engine, recognize, pairing }: ApiOptions) {
+export function createApi({ engine, recognize, readLines, pairing }: ApiOptions) {
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const allowed = pairing ? pairing.allowed(req) : true;
@@ -66,7 +72,7 @@ export function createApi({ engine, recognize, pairing }: ApiOptions) {
           send(res, 400, { error: 'No photo in the request.' });
           return true;
         }
-        send(res, 200, await readPhoto(body, engine, recognize));
+        send(res, 200, await readPhoto(body, engine, recognize, readLines));
       } catch (err) {
         const e = err as Error & { status?: number };
         send(res, e.status ?? 400, { error: e.message });
@@ -77,7 +83,12 @@ export function createApi({ engine, recognize, pairing }: ApiOptions) {
   };
 }
 
-export async function readPhoto(photo: Buffer, engine: string, recognize: Recognize): Promise<ReadResponse> {
+export async function readPhoto(
+  photo: Buffer,
+  engine: string,
+  recognize: Recognize,
+  readLines?: (image: Pixels) => Promise<TextLine[]>,
+): Promise<ReadResponse> {
   let pixels: Pixels;
   try {
     pixels = await decode(photo);
@@ -85,8 +96,12 @@ export async function readPhoto(photo: Buffer, engine: string, recognize: Recogn
     throw Object.assign(new Error('That file could not be read as an image (JPEG, PNG or WebP).'), { status: 415 });
   }
   const t0 = Date.now();
-  const result = await readLabel(pixels, recognize);
-  return { ...result, engine, ms: Date.now() - t0, width: pixels.width, height: pixels.height };
+  // Tesseract (a server off macOS) gets the same help as the browser reader; Vision needs none.
+  const result = await readLabel(pixels, recognize, engine === 'tesseract' ? readOptionsFor('tesseract') : {});
+  // One more plain read of the whole photo for the ingredient list: the nutrition passes may be
+  // sharpened or zoomed copies, and the allergen check needs every line with its confidence.
+  const lines = readLines ? await readLines(pixels) : undefined;
+  return { ...result, ...(lines ? { lines } : {}), engine, ms: Date.now() - t0, width: pixels.width, height: pixels.height };
 }
 
 async function decode(photo: Buffer): Promise<Pixels> {

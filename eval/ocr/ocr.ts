@@ -4,6 +4,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Pixels } from '../../src/image/filters';
 import type { Recognize } from '../../src/ocr/pipeline';
+import type { TextLine } from '../../src/allergens/check';
 import { visionAvailable, VisionOcr } from './vision/vision';
 
 export type OcrEngine = 'vision' | 'tesseract';
@@ -13,6 +14,8 @@ export interface Ocr {
   recognize(image: Buffer): Promise<{ text: string; confidence: number }>;
   /** The same engine as a `Recognize` for the read pipeline. */
   recognizePixels: Recognize;
+  /** Text as lines with confidence and position, for the allergen check. Vision only. */
+  readLines?: (image: Pixels) => Promise<TextLine[]>;
   terminate(): Promise<void>;
 }
 
@@ -40,6 +43,7 @@ function createVision(): Ocr {
     engine: 'vision',
     recognize: (image) => vision.recognize(image),
     recognizePixels: async (image) => (await vision.recognize(encodePng(image))).text,
+    readLines: async (image) => (await vision.recognize(encodePng(image))).lines,
     terminate: () => vision.close(),
   };
 }

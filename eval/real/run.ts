@@ -8,7 +8,8 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Pixels } from '../../src/image/filters';
-import { readLabel, type ReadLabelResult } from '../../src/ocr/pipeline';
+import { readLabel, type ReadLabelOptions, type ReadLabelResult } from '../../src/ocr/pipeline';
+import { readOptionsFor } from '../../src/ocr/engines';
 import { cacheEnabled, cachedRecognize } from '../ocr/cache';
 import type { NutrientField } from '../../src/rules/types';
 import { createOcr, defaultEngine } from '../ocr/ocr';
@@ -74,26 +75,39 @@ interface RealRun {
 const engine = defaultEngine();
 console.log(`OCR engine: ${engine}; ${truths.length} of ${allTruths.length} photos${process.env.ALL ? '' : ' (US barcodes, non-zero values; ALL=1 for every photo)'}`);
 console.log(useAudit ? `audit: ${corrected} OFF values corrected from the photos, ${Object.keys(audit.exclude).length} photo(s) excluded (RAW=1 to skip)` : 'raw OFF values, no audit');
-const ocr = await createOcr(engine);
+/** The engine's reading options, as the apps use them (src/ocr/engines.ts); READ_OPTIONS='{...}' overrides. */
+const readOptions = { ...readOptionsFor(engine), ...(process.env.READ_OPTIONS ? JSON.parse(process.env.READ_OPTIONS) as ReadLabelOptions : {}) };
+console.log(`read options: ${JSON.stringify(readOptions)}`);
+// CONCURRENCY=n reads n photos at once, each with its own OCR engine (Tesseract is single-threaded).
+const concurrency = Math.max(1, Number(process.env.CONCURRENCY ?? 1));
+const ocrs = await Promise.all(Array.from({ length: concurrency }, () => createOcr(engine)));
 // Reuses OCR text for pixels seen before, so a parser change re-scores in seconds (OCR_CACHE=0 to skip).
-const cached = cachedRecognize(engine, ocr.recognizePixels);
+const stats = { hits: 0, misses: 0 };
 const t00 = Date.now();
-const runs: RealRun[] = [];
+const runs: RealRun[] = new Array(truths.length);
+let next = 0;
 try {
-  for (const t of truths) {
-    const pixels = await load(join(DIR, 'images', t.image));
-    const t0 = Date.now();
-    const texts: string[] = [];
-    const result = await readLabel(pixels, async (p) => {
-      const text = await cached.recognize(p);
-      texts.push(text);
-      return text;
-    });
-    runs.push({ code: t.code, productName: t.productName, width: pixels.width, height: pixels.height, ms: Date.now() - t0, result, score: scoreSample(t.facts, result), texts });
-  }
+  await Promise.all(ocrs.map(async (ocr) => {
+    const cached = cachedRecognize(engine, ocr.recognizePixels, stats);
+    while (next < truths.length) {
+      const i = next++;
+      const t = truths[i]!;
+      const pixels = await load(join(DIR, 'images', t.image));
+      const t0 = Date.now();
+      const texts: string[] = [];
+      const result = await readLabel(pixels, async (p) => {
+        const text = await cached.recognize(p);
+        texts.push(text);
+        return text;
+      }, readOptions);
+      runs[i] = { code: t.code, productName: t.productName, width: pixels.width, height: pixels.height, ms: Date.now() - t0, result, score: scoreSample(t.facts, result), texts };
+      if (process.env.PROGRESS) process.stderr.write(`${runs.filter(Boolean).length}/${truths.length}\r`);
+    }
+  }));
 } finally {
-  await ocr.terminate();
+  await Promise.all(ocrs.map((o) => o.terminate()));
 }
+const cached = { stats };
 
 console.log(`OCR cache: ${cached.stats.hits} reused, ${cached.stats.misses} new${cacheEnabled() ? '' : ' (off)'}; total ${((Date.now() - t00) / 1000).toFixed(0)} s`);
 const all = runs.flatMap((r) => r.score.fields.map((f) => ({ ...f, code: r.code, name: r.productName })));

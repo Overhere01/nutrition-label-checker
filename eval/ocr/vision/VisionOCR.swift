@@ -1,6 +1,8 @@
 // Apple Vision text recognition as a line-oriented helper for Node.
 // Reads one base64-encoded image per line on stdin; writes one JSON line per image
-// on stdout: {"text": "...", "confidence": 0.93} or {"error": "..."}.
+// on stdout: {"text": "...", "confidence": 0.93, "lines": [...]} or {"error": "..."}.
+// "lines" lists Vision's own text lines, top to bottom, each with its confidence and bounds
+// (normalized, origin top-left), for the allergen check.
 // Text is rebuilt line by line: boxes whose vertical centres are close are joined
 // left to right, so a label stays on the same line as its amount and %DV.
 import Foundation
@@ -41,11 +43,21 @@ func recognize(_ data: Data) throws -> [String: Any] {
       lines.append([box])
     }
   }
-  let text = lines
-    .map { $0.sorted { $0.rect.minX < $1.rect.minX }.map(\.text).joined(separator: " ") }
-    .joined(separator: "\n")
+  let sortedLines = lines.map { $0.sorted { $0.rect.minX < $1.rect.minX } }
+  let text = sortedLines.map { $0.map(\.text).joined(separator: " ") }.joined(separator: "\n")
+  // For the allergen check: Vision's own lines, not the rows above. On a tilted photo a row can join two
+  // printed lines out of order ("ALMONDS... INGREDIENTS: ..."); Vision's lines keep each printed line whole.
+  let lineInfo: [[String: Any]] = boxes.sorted { $0.rect.midY > $1.rect.midY }.map { box in
+    [
+      "text": box.text,
+      "confidence": Double(box.confidence),
+      "minX": Double(box.rect.minX), "maxX": Double(box.rect.maxX),
+      "minY": Double(1 - box.rect.maxY), "maxY": Double(1 - box.rect.minY),
+    ]
+  }
+
   let confidence = boxes.isEmpty ? 0 : boxes.map { Double($0.confidence) }.reduce(0, +) / Double(boxes.count)
-  return ["text": text, "confidence": confidence]
+  return ["text": text, "confidence": confidence, "lines": lineInfo]
 }
 
 setvbuf(stdout, nil, _IOLBF, 0)
