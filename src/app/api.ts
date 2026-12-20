@@ -1,6 +1,6 @@
 import type { ParsedFields } from '../parse';
 import type { NutritionFacts, SanityIssue } from '../rules';
-import type { TextLine } from '../allergens/check';
+import type { PartReading, TextLine } from '../allergens/check';
 
 /** What POST /api/read returns (server/api.ts). */
 export interface ReadResponse {
@@ -12,6 +12,8 @@ export interface ReadResponse {
   passes: string[];
   /** Every line of text in the photo, for the allergen check (Mac server with Apple Vision only). */
   lines?: TextLine[];
+  /** Readings of parts of the photo, merged into the allergen check (browser version only). */
+  parts?: PartReading[];
   engine: string;
   ms: number;
   width: number;

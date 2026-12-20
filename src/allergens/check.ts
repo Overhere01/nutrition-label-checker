@@ -187,3 +187,44 @@ export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[])
           : 'none-found';
   return { state, findings, warnings, foundHeading: statement.foundHeading, checked: statement.indices };
 }
+
+/** A reading of part of the photo (browser version): its lines are relative to that part. */
+export interface PartReading {
+  label: string;
+  lines: TextLine[];
+}
+
+/**
+ * Checks the whole photo's reading plus readings of parts of it, and merges them. Tesseract reads a photo with
+ * columns or several panels as one block and garbles it; reading each half on its own recovers much of that
+ * (docs/decisions.md). An allergen found in any reading counts, red if any reading has it plainly. Reading
+ * warnings, the heading and "none found" or "no list" come from the whole photo only, since a part can cut the
+ * list off: a part never turns a result gray.
+ */
+export function checkReadings(whole: TextLine[], parts: readonly PartReading[], chosen: readonly AllergenKey[]): AllergenResult {
+  const main = checkAllergens(whole, chosen);
+  if (!parts.length) return main;
+  const all = [main.findings, ...parts.map((p) => checkAllergens(p.lines, chosen).findings)];
+  const findings: Finding[] = [];
+  for (const { key } of ALLERGENS) {
+    const found = all.flatMap((fs) => fs.filter((f) => f.key === key));
+    if (!found.length) continue;
+    const red = new Set(found.flatMap((f) => f.terms.filter((t) => !f.amberTerms.includes(t))));
+    const terms = unique(found.flatMap((f) => f.terms));
+    findings.push({
+      key,
+      name: found[0]!.name,
+      terms,
+      amberTerms: terms.filter((t) => !red.has(t)),
+      level: found.some((f) => f.level === 'red') ? 'red' : 'amber',
+      precautionaryOnly: found.every((f) => f.precautionaryOnly),
+      outsideTerms: unique(found.flatMap((f) => f.outsideTerms)),
+      onlyOutside: found.every((f) => f.onlyOutside),
+      notes: unique(found.flatMap((f) => f.notes)),
+    });
+  }
+  findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1));
+  const state: AllergenState = findings.some((f) => f.level === 'red') ? 'contains' : findings.length ? 'check' : main.state;
+  return { ...main, state, findings };
+}
+

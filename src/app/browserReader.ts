@@ -11,11 +11,12 @@
  * read (about 7 MB) and cached for offline use.
  *
  * On the real-photo set this engine read far fewer values than Vision (docs/decisions.md), so the
- * page asks people to check every value. For the allergen check it reads the photo once more as lines;
- * it found 66% of allergens on real ingredient photos, against 93% for Vision.
+ * page asks people to check every value. For the allergen check it reads the photo once more as lines,
+ * and each half on its own (PARTS), since it garbles photos with columns or several panels; see
+ * docs/decisions.md for how many allergens that finds.
  */
-import type { TextLine } from '../allergens/check';
-import type { Pixels } from '../image/filters';
+import type { PartReading, TextLine } from '../allergens/check';
+import { cropPixels, type Pixels } from '../image/filters';
 import { tesseractLines } from '../ocr/tesseractLines';
 import type { ReadLabelResult } from '../ocr/pipeline';
 import type { ReadResponse } from './api';
@@ -59,6 +60,18 @@ async function readLines(image: Pixels): Promise<TextLine[]> {
   const worker = await tesseract();
   const { data } = await worker.recognize(toCanvas(image), {}, { blocks: true });
   return tesseractLines(data, image.width, image.height);
+}
+
+/** Parts of the photo read on their own for the allergen check, overlapping so no line is cut in two everywhere. */
+const PARTS: { label: string; box: [number, number, number, number] }[] = [
+  { label: 'Left half', box: [0, 0, 0.55, 1] },
+  { label: 'Right half', box: [0.45, 0, 1, 1] },
+];
+
+async function readParts(image: Pixels): Promise<PartReading[]> {
+  const parts: PartReading[] = [];
+  for (const { label, box } of PARTS) parts.push({ label, lines: await readLines(cropPixels(image, ...box)) });
+  return parts;
 }
 
 function toCanvas(image: Pixels): HTMLCanvasElement {
@@ -124,7 +137,7 @@ export async function readPhotoInBrowser(file: Blob, { lines = false } = {}): Pr
   await tesseract(); // download and start the reader before the clock starts
   const t0 = performance.now();
   const result = await readInWorker(pixels);
-  const read = forLines ? { lines: await readLines(forLines) } : {};
+  const read = forLines ? { lines: await readLines(forLines), parts: await readParts(forLines) } : {};
   return { ...result, ...read, engine: 'tesseract-browser', ms: Math.round(performance.now() - t0), width, height };
 }
 

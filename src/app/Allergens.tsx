@@ -1,17 +1,17 @@
 /**
  * Allergen checking: a checklist of the nine FDA major allergens, kept on this device, and the result for the
  * ingredient list in the photo. The Mac version reads it with Apple Vision; the browser-only version with
- * Tesseract (`weakReader`), which found 66% of allergens on real ingredient photos against Vision's 93%, so
+ * Tesseract (`weakReader`), which found 77% of allergens on real ingredient photos against Vision's 92%, so
  * there the page says so and never reports "none found" without a warning (docs/decisions.md).
  *
  * A reading aid, like the Food Allergen Scanner it comes from: there is no "safe" result.
  */
 import { Fragment, type ReactNode } from 'react';
-import { ALLERGENS, checkAllergens, LOW_CONFIDENCE, type AllergenKey, type AllergenResult, type ReadingWarning, type TextLine } from '../allergens/check';
+import { ALLERGENS, checkReadings, LOW_CONFIDENCE, type AllergenKey, type AllergenResult, type PartReading, type ReadingWarning, type TextLine } from '../allergens/check';
 
 /** What the browser-only version says about its reader, measured on 34 real ingredient photos. */
 const WEAK_READER =
-  'This in-browser reader misses words: in tests it found about 2 in 3 of the allergens on real ingredient photos ' +
+  'This in-browser reader misses words: in tests it found about 3 in 4 of the allergens on real ingredient photos ' +
   '(the Mac version finds over 9 in 10). Use it to spot allergens, not to rule them out.';
 
 export function AllergenChoices({ chosen, onChange, weakReader = false }: { chosen: AllergenKey[]; onChange: (keys: AllergenKey[]) => void; weakReader?: boolean }) {
@@ -55,33 +55,36 @@ function Findings() {
     <details className="findings-details">
       <summary>How well allergen checking works (test results)</summary>
       <p>
-        Tested on 34 real ingredient-list photos from Open Food Facts, holding 88 allergens in all (by each
+        Tested on 55 real ingredient-list photos from Open Food Facts, holding 173 allergens in all (by each
         product&rsquo;s typed ingredient list). A small test: real results will vary.
       </p>
       <ul>
         <li>
-          <strong>Mac version (Apple Vision):</strong> found 82 of the 88 allergens (93%).
+          <strong>Mac version (Apple Vision):</strong> found 160 of the 173 allergens (92%).
         </li>
         <li>
-          <strong>Browser version (Tesseract):</strong> found 58 of the 88 (66%), about 2 in 3.
+          <strong>Browser version (Tesseract):</strong> found 133 of the 173 (77%), about 3 in 4. It reads the whole
+          photo and then each half on its own, which raised this from 114 (66%). That change was tuned on 34 of the
+          photos and then checked on the other 21, where it raised 56 of 85 to 66.
         </li>
         <li>
           Neither version said &ldquo;none found&rdquo; for an allergen that was there: each miss came with &ldquo;check
-          carefully&rdquo; or &ldquo;no ingredient list found&rdquo;. That is a result of 34 photos, not a promise.
+          carefully&rdquo; or &ldquo;no ingredient list found&rdquo;. That is a result of 55 photos, not a promise.
         </li>
         <li>
-          The browser version almost never says &ldquo;none found&rdquo; even when an allergen is absent (0 of 218
-          checks, against 54 for the Mac version), so it can point out allergens but can&rsquo;t rule them out.
+          The browser version rarely says &ldquo;none found&rdquo; even when an allergen is absent (6 of 322 checks,
+          against 82 for the Mac version), so it can point out allergens but can&rsquo;t rule them out.
         </li>
         <li>
-          Why the browser version misses allergens: on 7 photos it read the whole label as noise (half its misses);
-          curved, shiny or busy packaging and photos showing more than one panel are the usual cause. On 5 more it read
-          the list but garbled a word or dropped a line or the &ldquo;Ingredients&rdquo; heading. 2 photos defeated
-          both versions (text too small or blurry, or the list differed from the typed one).
+          Why the browser version still misses allergens (40 misses): on 9 photos it couldn&rsquo;t read the list at
+          all, even half by half (23 misses); curved, shiny or busy packaging is the usual cause. On 5 it read the list
+          but garbled a word or dropped a line (7). On 5 the Mac version missed them too (10): text too small or
+          blurry, or the list on the package differed from the typed one.
         </li>
         <li>
-          False alarms: allergen-free products whose &ldquo;free from&rdquo; statement names allergens can come out red
-          or amber, especially in the browser version.
+          False alarms: an allergen reported that the typed list doesn&rsquo;t have, in 31 of 322 checks in the browser
+          version and 36 in the Mac version. Often it is really there (a &ldquo;may contain&rdquo; line the typed list
+          left out); sometimes it is a &ldquo;free from&rdquo; statement or a misread.
         </li>
         <li>Sideways ingredient photos are not turned yet: hold the phone so the text is upright.</li>
         <li>
@@ -107,7 +110,17 @@ const WARNING_TEXT = (w: ReadingWarning) =>
 
 const READ_THE_LABEL = 'Always read the full label yourself. This is a reading aid, not medical advice.';
 
-export function AllergenResultCard({ lines, chosen, weakReader = false }: { lines: TextLine[] | undefined; chosen: AllergenKey[]; weakReader?: boolean }) {
+export function AllergenResultCard({
+  lines,
+  parts = [],
+  chosen,
+  weakReader = false,
+}: {
+  lines: TextLine[] | undefined;
+  parts?: PartReading[];
+  chosen: AllergenKey[];
+  weakReader?: boolean;
+}) {
   if (!chosen.length) {
     return (
       <article className="verdict tone-neutral allergen-result">
@@ -128,7 +141,7 @@ export function AllergenResultCard({ lines, chosen, weakReader = false }: { line
       </article>
     );
   }
-  const result = checkAllergens(lines, chosen);
+  const result = checkReadings(lines, parts, chosen);
   const red = result.findings.filter((f) => f.level === 'red');
   const amber = result.findings.filter((f) => f.level === 'amber');
   const { tone, icon, headline } = {
@@ -190,18 +203,19 @@ export function AllergenResultCard({ lines, chosen, weakReader = false }: { line
       <p className="help">
         <strong>{NOT_A_DOCTOR}</strong>
       </p>
-      {lines.length > 0 && <TextRead lines={lines} result={result} />}
+      {lines.length > 0 && <TextRead lines={lines} parts={parts} result={result} />}
     </article>
   );
 }
 
 /** What was read, with the checked lines in full and matched words marked, so the reading can be checked. */
-function TextRead({ lines, result }: { lines: TextLine[]; result: AllergenResult }) {
+function TextRead({ lines, parts, result }: { lines: TextLine[]; parts: PartReading[]; result: AllergenResult }) {
   const checked = new Set(result.checked);
   const terms = result.findings.flatMap((f) => f.terms.map((t) => ({ t, red: !f.amberTerms.includes(t) })));
   return (
     <details className="text-read">
       <summary>Text the app read{result.foundHeading ? ' (the ingredient list is in black)' : ''}</summary>
+      {parts.length > 0 && <p className="help">Whole photo:</p>}
       <ol>
         {lines.map((l, i) => (
           <li key={i} className={`${checked.has(i) ? '' : 'skipped'} ${l.confidence <= LOW_CONFIDENCE ? 'hard' : ''}`}>
@@ -209,6 +223,18 @@ function TextRead({ lines, result }: { lines: TextLine[]; result: AllergenResult
           </li>
         ))}
       </ol>
+      {parts.map((p) => (
+        <Fragment key={p.label}>
+          <p className="help">{p.label}, read on its own:</p>
+          <ol>
+            {p.lines.map((l, i) => (
+              <li key={i} className={l.confidence <= LOW_CONFIDENCE ? 'hard' : ''}>
+                {highlight(l.text, terms)}
+              </li>
+            ))}
+          </ol>
+        </Fragment>
+      ))}
     </details>
   );
 }

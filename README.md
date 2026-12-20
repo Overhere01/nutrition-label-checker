@@ -64,34 +64,40 @@ matches marked, so you can check the reading.
 
 ### How well it works (test results)
 
-Tested on 34 real ingredient-list photos from Open Food Facts holding 88 allergens in all, judged
+Tested on 55 real ingredient-list photos from Open Food Facts holding 173 allergens in all, judged
 against each product's typed ingredient list (`eval/allergens/photos.ts`). A small test: real
 results will vary. The page shows the same findings under **How well allergen checking works**.
 
 | | Mac version (Apple Vision) | Browser version (Tesseract) |
 |---|---|---|
-| Allergens found | 82 of 88 (93%) | 58 of 88 (66%) |
+| Allergens found | 160 of 173 (92%) | 133 of 173 (77%) |
 | A missed allergen shown as "none found" | 0 | 0 |
-| "None found" when the allergen is absent | 54 of 218 checks | 0 of 218 |
+| "None found" when the allergen is absent | 82 of 322 checks | 6 of 322 |
+| Allergen reported that the typed list lacks | 36 of 322 | 31 of 322 |
 
 - Each miss came with "check carefully" or "no ingredient list found", in both versions. That is a
-  result of 34 photos, not a promise.
-- The browser version almost never gives "none found", so it can point out allergens but can't
-  rule them out. The page says so, and shows its "none found" in amber with a warning.
-- **Why the browser version misses allergens.** Tesseract was built for flat, evenly lit scanned
-  pages; Apple Vision for photos. Of its 30 misses:
-  - 15 (7 photos): the whole label read as noise. Curved, shiny or busy packaging, and photos
-    showing more than one panel (it read a nutrition panel instead of the list beside it).
-  - 10 (5 photos): the list was read, but an allergen word came out garbled ("THAN HDAON RATE"),
-    a line was dropped, or the "Ingredients" heading was lost.
-  - 5 (2 photos): Apple Vision missed them too: text too small or blurry, or the list on the
+  result of 55 photos, not a promise.
+- The browser version rarely gives "none found", so it can point out allergens but can't rule them
+  out. The page says so, and shows its "none found" in amber with a warning.
+- **The browser version reads the whole photo, then each half on its own.** Tesseract reads a
+  photo as one block of text, so columns or a nutrition panel beside the list garble it; a half
+  often holds one column cleanly. This raised allergens found from 114 (66%) to 133 (77%). It was
+  tuned on 34 of the photos and checked on the other 21, where it raised 56 of 85 to 66. Contrast,
+  sharpening, thresholding and turning the photo did not help (docs/decisions.md).
+- **Why the browser version still misses allergens.** Tesseract was built for flat, evenly lit
+  scanned pages; Apple Vision for photos. Of its 40 misses:
+  - 23 (9 photos): no part of the list could be read, even half by half. Curved, shiny or busy
+    packaging.
+  - 7 (5 photos): the list was read, but an allergen word came out garbled ("THAN HDAON RATE") or
+    a line was dropped.
+  - 10 (5 photos): Apple Vision missed them too: text too small or blurry, or the list on the
     package differed from the typed one.
-- False alarms: allergen-free products whose "free from" statement names allergens can come out
-  red or amber, more often in the browser version.
+- Reported allergens the typed list lacks are often really there (a "may contain" line the typed
+  list left out); sometimes they come from a "free from" statement or a misread.
 - Sideways ingredient photos are not turned yet.
 - Labels change, and words such as "natural flavors" or "spices" can hide allergens no reader can see.
-- The browser version reads the ingredient lines only when you have chosen allergens, which adds a
-  few seconds.
+- The browser version reads the ingredient list (three readings) only when you have chosen
+  allergens, which adds a few seconds.
 
 For the best reading, fill the frame with the ingredient list, flat and upright, in even light
 without glare.

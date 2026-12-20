@@ -403,3 +403,32 @@ bounds as fractions of the photo).
   a word garbled, a line dropped or the heading lost; 5 on 2 photos Vision missed too. The page lists all of
   this under "How well allergen checking works", and says it doesn't replace a doctor's or allergist's advice.
 
+## Browser reader on noisy ingredient photos (2026-12-19)
+
+Most of Tesseract's allergen misses were photos it read as noise although the text is clear (a chocolate
+list on green, a sardine can with three columns, white text on an orange bag under a nutrition panel).
+`eval/allergens/variants.ts` reads each photo several ways, caches the lines, and scores each way and
+ways of combining them. Tuned on the first 34 photos, then checked on 21 newly downloaded ones.
+
+| Tesseract, allergens found | 34 tuning photos (88) | 21 new photos (85) |
+|---|---|---|
+| Whole photo (before) | 58 | 56 |
+| Contrast stretch / sharpen / Sauvola threshold alone | 54 / 55 / 49 | - |
+| Best reading of several, chosen by ingredient words | 58-61 | - |
+| Whole photo + each half, merged | 67 | 66 |
+| Whole photo + four halves, merged | 69 | 68 |
+
+- Whole-photo clean-ups don't help on balance: a threshold fixed the chocolate photo (uneven light on a
+  speckled background) but broke others. Turning found nothing (none of these photos is sideways).
+- What helps is reading parts: Tesseract's single-block mode garbles columns and side-by-side panels, and a
+  half often holds one column. Merging is per allergen (`checkReadings`): found in any reading counts,
+  red if any reading has it plainly. "None found" and "no list", the heading and reading warnings come
+  from the whole photo only, because a part can cut the list off: on its own a top-half reading showed 5
+  missed allergens as "none found". Merged, no missed allergen was shown gray.
+- Left and right halves (3 readings, the halves at 55% width each) keep most of the gain of four halves
+  (5 readings) at about two-thirds of the time; a sardine photo read in 5.4 s in all in the browser.
+- On all 55 photos: Tesseract 114 → 133 of 173 (77%), reported-but-not-in-the-typed-list 25 → 31 of 322;
+  Vision 160 (92%), 36. Still missed: 23 on 9 photos no part of which reads; 7 garbled; 10 Vision misses too.
+- Choosing a reading by counting ingredient words used a vocabulary from the allergen project's dev split
+  (only for the experiment; nothing from it is in the app).
+

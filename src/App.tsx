@@ -183,7 +183,7 @@ export function App() {
         <section className="column" aria-label="Results">
           {result && (
             <Suspense fallback={null}>
-              <AllergenResultCard lines={result.lines} chosen={allergens} weakReader={IN_BROWSER} />
+              <AllergenResultCard lines={result.lines} parts={result.parts ?? []} chosen={allergens} weakReader={IN_BROWSER} />
             </Suspense>
           )}
           {showResults ? (

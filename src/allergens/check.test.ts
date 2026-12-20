@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAllergens, ingredientStatement, joinLines, type TextLine } from './check';
+import { checkAllergens, checkReadings, ingredientStatement, joinLines, type TextLine } from './check';
 
 /** Lines well inside the photo, read with good confidence. */
 const lines = (...texts: string[]): TextLine[] =>
@@ -142,5 +142,29 @@ describe('parseProfile', () => {
     expect(parseProfile('{"milk":true}')).toEqual([]);
     expect(parseProfile('not json')).toEqual([]);
     expect(parseProfile(null)).toEqual([]);
+  });
+});
+
+describe('checkReadings', () => {
+  const line = (text: string, y: number, confidence = 0.9): TextLine => ({ text, confidence, minX: 0.1, minY: y, maxX: 0.9, maxY: y + 0.05 });
+  const garbled = [line('INGREDIENTS: SARDNES, WATR, SALT. CONTANS SRD', 0.2), line('MAY CONTN WHT AN SY.', 0.3)];
+
+  it('counts an allergen found only in a reading of part of the photo', () => {
+    const r = checkReadings(garbled, [{ label: 'Left half', lines: [line('INGREDIENTS: SARDINES, WATER, SALT.', 0.2), line('MAY CONTAIN WHEAT AND SOY.', 0.3)] }], ['fish', 'wheat']);
+    expect(r.state).toBe('contains');
+    expect(r.findings.map((f) => [f.key, f.level])).toEqual([['fish', 'red'], ['wheat', 'amber']]);
+  });
+
+  it('lets the whole photo decide when no reading finds anything, so a cut-off part never gives gray', () => {
+    const whole = [line('INGREDIENTS: WATER, SALT', 0.2, 0.3)];
+    const part = [line('INGREDIENTS: WATER, SALT', 0.2)];
+    expect(checkAllergens(part, ['milk']).state).toBe('none-found');
+    expect(checkReadings(whole, [{ label: 'Left half', lines: part }], ['milk']).state).toBe('check');
+    expect(checkReadings([line('Net wt 3 oz', 0.5)], [{ label: 'Left half', lines: part }], ['milk']).state).toBe('no-list');
+  });
+
+  it('keeps a term red when any reading has it plainly', () => {
+    const r = checkReadings([line('INGREDIENTS: MILK', 0.2)], [{ label: 'Right half', lines: [line('MAY CONTAIN MILK.', 0.2)] }], ['milk']);
+    expect(r.findings[0]).toMatchObject({ level: 'red', precautionaryOnly: false });
   });
 });

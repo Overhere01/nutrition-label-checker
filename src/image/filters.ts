@@ -25,6 +25,16 @@ export function toGray(p: Pixels): Gray {
   return { width: p.width, height: p.height, data: out };
 }
 
+/** A part of the photo, given as fractions of its width and height. */
+export function cropPixels(p: Pixels, x0: number, y0: number, x1: number, y1: number): Pixels {
+  const X0 = Math.round(x0 * p.width), Y0 = Math.round(y0 * p.height);
+  const X1 = Math.max(X0 + 1, Math.round(x1 * p.width)), Y1 = Math.max(Y0 + 1, Math.round(y1 * p.height));
+  const w = X1 - X0, h = Y1 - Y0;
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) data.set(p.data.subarray(((Y0 + y) * p.width + X0) * 4, ((Y0 + y) * p.width + X1) * 4), y * w * 4);
+  return { width: w, height: h, data };
+}
+
 export function grayToPixels(g: Gray): Pixels {
   const data = new Uint8ClampedArray(g.width * g.height * 4);
   for (let j = 0, i = 0; j < g.data.length; j++, i += 4) {
