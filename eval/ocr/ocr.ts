@@ -5,6 +5,7 @@ import { createWorker, OEM, PSM } from 'tesseract.js';
 import type { Pixels } from '../../src/image/filters';
 import type { Recognize } from '../../src/ocr/pipeline';
 import type { TextLine } from '../../src/allergens/check';
+import { tesseractLines } from '../../src/ocr/tesseractLines';
 import { visionAvailable, VisionOcr } from './vision/vision';
 
 export type OcrEngine = 'vision' | 'tesseract';
@@ -14,7 +15,7 @@ export interface Ocr {
   recognize(image: Buffer): Promise<{ text: string; confidence: number }>;
   /** The same engine as a `Recognize` for the read pipeline. */
   recognizePixels: Recognize;
-  /** Text as lines with confidence and position, for the allergen check. Vision only. */
+  /** Text as lines with confidence and position, for the allergen check. */
   readLines?: (image: Pixels) => Promise<TextLine[]>;
   terminate(): Promise<void>;
 }
@@ -68,6 +69,11 @@ async function createTesseract(): Promise<Ocr> {
     async recognizePixels(image) {
       const { data } = await worker.recognize(encodePng(image));
       return data.text;
+    },
+    async readLines(image) {
+      // Single-block mode, as for the panel: it found more allergens than automatic (56%) or sparse (64%) layout.
+      const { data } = await worker.recognize(encodePng(image), {}, { blocks: true });
+      return tesseractLines(data, image.width, image.height);
     },
     terminate: async () => {
       await worker.terminate();

@@ -9,16 +9,14 @@ import './app/app.css';
 
 /** The GitHub Pages build reads photos in the browser (src/app/browserReader.ts); the Mac build asks the local server. */
 const IN_BROWSER = import.meta.env.VITE_READER === 'browser';
+/** `lines`: also read the text as lines for the allergen check (the Mac server always does, with Vision). */
 const readWithReader = IN_BROWSER
-  ? async (file: Blob) => (await import('./app/browserReader')).readPhotoInBrowser(file)
-  : readPhoto;
+  ? async (file: Blob, lines: boolean) => (await import('./app/browserReader')).readPhotoInBrowser(file, { lines })
+  : (file: Blob) => readPhoto(file);
 
-/**
- * Allergen checking runs only in the Mac build, where Apple Vision reads the ingredient list. In the browser
- * build IN_BROWSER is a constant true, so these imports (and the allergen dictionary) are left out of it.
- */
-const AllergenChoices = IN_BROWSER ? null : lazy(async () => ({ default: (await import('./app/Allergens')).AllergenChoices }));
-const AllergenResultCard = IN_BROWSER ? null : lazy(async () => ({ default: (await import('./app/Allergens')).AllergenResultCard }));
+/** Loaded on first use, so the allergen dictionary (about 300 KB) isn't in the page's first download. */
+const AllergenChoices = lazy(async () => ({ default: (await import('./app/Allergens')).AllergenChoices }));
+const AllergenResultCard = lazy(async () => ({ default: (await import('./app/Allergens')).AllergenResultCard }));
 
 /** Rows of the values table, in label order. */
 const ROWS: { field: NutrientField; label: string; unit: string; indent?: boolean }[] = [
@@ -55,13 +53,14 @@ export function App() {
   /** Values as shown: read from the photo, then edited. Kept as text so a half-typed "1." survives. */
   const [values, setValues] = useState<Partial<Record<NutrientField, string>>>({});
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [allergens, setAllergens] = useState(() => (IN_BROWSER ? [] : loadProfile()));
+  const [allergens, setAllergens] = useState(loadProfile);
   const install = useInstallPrompt();
 
   useEffect(() => saveSettings(settings), [settings]);
-  useEffect(() => {
-    if (!IN_BROWSER) saveProfile(allergens);
-  }, [allergens]);
+  useEffect(() => saveProfile(allergens), [allergens]);
+  // The browser reader only reads ingredient lines when there are allergens to check (it takes a few seconds).
+  const wantLines = useRef(false);
+  wantLines.current = allergens.length > 0;
 
   /** Asks the local server whether it can read photos; again whenever the network or the window comes back. */
   const checkServer = useCallback(() => {
@@ -92,7 +91,7 @@ export function App() {
     });
     setStatus({ kind: 'reading' });
     try {
-      const result = await readWithReader(file);
+      const result = await readWithReader(file, wantLines.current);
       setValues(Object.fromEntries(ROWS.map((r) => [r.field, numberText(result.facts[r.field])])));
       setStatus({ kind: 'done', read: result });
     } catch (err) {
@@ -141,8 +140,8 @@ export function App() {
           )}
         </div>
         <p className="lede">
-          Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories
-          {IN_BROWSER ? '.' : ', or the ingredient list to check it for your allergens.'}
+          Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories,
+          or the ingredient list to check it for your allergens.
         </p>
         <p className="engine" aria-live="polite">
           {IN_BROWSER ? (
@@ -175,18 +174,16 @@ export function App() {
             </p>
           )}
           {result && <ReadSummary read={result} />}
-          {AllergenChoices && (
-            <Suspense fallback={null}>
-              <AllergenChoices chosen={allergens} onChange={setAllergens} />
-            </Suspense>
-          )}
+          <Suspense fallback={null}>
+            <AllergenChoices chosen={allergens} onChange={setAllergens} weakReader={IN_BROWSER} />
+          </Suspense>
           <SettingsPanel settings={settings} onChange={setSettings} />
         </section>
 
         <section className="column" aria-label="Results">
-          {AllergenResultCard && result && (
+          {result && (
             <Suspense fallback={null}>
-              <AllergenResultCard lines={result.lines} chosen={allergens} />
+              <AllergenResultCard lines={result.lines} chosen={allergens} weakReader={IN_BROWSER} />
             </Suspense>
           )}
           {showResults ? (

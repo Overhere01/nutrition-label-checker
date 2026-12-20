@@ -605,3 +605,18 @@ input.code {
   color: var(--warn);
   font-weight: 600;
 }
+
+.findings-details {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.findings-details summary {
+  cursor: pointer;
+  color: var(--accent, inherit);
+}
+.findings-details ul {
+  padding-left: 1.2rem;
+}
+.findings-details li {
+  margin: 0.35rem 0;
+}

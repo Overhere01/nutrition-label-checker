@@ -306,9 +306,8 @@ Apple Vision. A GitHub Actions workflow deploys it to Pages on every push to mai
 The Mac version checks a photo of the ingredient list for the user's allergens, reusing the Food Allergen
 Scanner project's work: its synonym dictionary (`src/allergens/allergen_synonyms.json`, 1,639 terms mapped to
 the nine FDA major allergens, 276 overrides, ODbL) and a TypeScript port of its reference matcher
-(`src/allergens/matcher.ts`). The browser-only version leaves the feature, and the dictionary, out of its
-build: its reader gets 62% of nutrition values right on real photos (59% before the next section's
-changes), too few for allergens.
+(`src/allergens/matcher.ts`). The browser-only version first left the feature out, because its reader is
+much weaker; it has it now (see "Allergens in the browser version" below).
 
 - **Same answers as the reference.** `eval/allergens/parity.ts` runs matcher.py and the port on all 4,051
   products of that project's text test set plus the 43 texts in its test_matcher.py: 4,094/4,094 identical.
@@ -371,4 +370,36 @@ used by the evals, the browser reader and the server, so all three measure and r
   last "3" or "8" with no unit is read as the "g" when the printed %DV agrees ("223 8%" → 22 g).
 - Still the main losses: wrong digits in noisy reads and whole photos Tesseract can't read (8 photos
   with nothing read). The page keeps asking people to check every value.
+
+## Allergens in the browser version (2026-12-19)
+
+The browser-only version now checks ingredient lists too. Measured first, with
+`OCR_ENGINE=tesseract npx tsx eval/allergens/photos.ts run` on the same 34 Open Food Facts ingredient photos
+as the Mac version (Tesseract lines come from `src/ocr/tesseractLines.ts`: lowest word confidence per line,
+bounds as fractions of the photo).
+
+| 34 ingredient photos | Vision (Mac) | Tesseract (browser) |
+|---|---|---|
+| Allergens in the typed text found in the photo | 82/88 (93%) | 58/88 (66%) |
+| Someone allergic to just that one allergen, when missed, sees | check 2, no list 4 | check 11, no list 19 |
+| Misses shown as gray "none found" | 0 | 0 |
+| Allergen absent: gray "none found" (a usable answer) | 54 of 218 | 0 of 218 |
+
+- The check is safe with the weaker reader for the reason the Mac version is: missing text, low confidence
+  or no "Ingredients" heading turns the result amber or "no list", never gray. Tesseract hardly ever gives
+  gray at all, so in practice it spots allergens and otherwise sends people to the label.
+- Its layout mode stays single-block: automatic layout found 56%, sparse text 64%. Enlarging the photo to
+  2,000 px found 59 instead of 58, not worth the time.
+- The page says how it measured ("about 2 in 3 of the allergens") next to the choices and under every
+  result, and a gray result becomes amber: "None of your allergens found, but this reader often misses words".
+- The lines are read in one extra Tesseract pass, only when allergens are chosen; a bagel ingredient photo
+  took 9 s in all (most of it the nutrition reader looking for a panel that wasn't there). Choosing allergens
+  after a photo was read says to choose the photo again rather than re-reading it unasked.
+- The dictionary (about 300 KB) loads with the allergen section, after the page, not with it.
+- Not done: turning a sideways ingredient photo (the nutrition reader's turning decides by nutrition values);
+  two allergen-free products whose "free from" statements Tesseract misread came out red, a false alarm.
+- Why Tesseract misses (its 30 misses): 15 on 7 photos it read as noise (curved, shiny or busy packaging,
+  or a nutrition panel beside the list taking over the single block); 10 on 5 photos with the list read but
+  a word garbled, a line dropped or the heading lost; 5 on 2 photos Vision missed too. The page lists all of
+  this under "How well allergen checking works", and says it doesn't replace a doctor's or allergist's advice.
 

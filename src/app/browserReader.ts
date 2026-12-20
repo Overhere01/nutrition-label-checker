@@ -11,9 +11,12 @@
  * read (about 7 MB) and cached for offline use.
  *
  * On the real-photo set this engine read far fewer values than Vision (docs/decisions.md), so the
- * page asks people to check every value.
+ * page asks people to check every value. For the allergen check it reads the photo once more as lines;
+ * it found 66% of allergens on real ingredient photos, against 93% for Vision.
  */
+import type { TextLine } from '../allergens/check';
 import type { Pixels } from '../image/filters';
+import { tesseractLines } from '../ocr/tesseractLines';
 import type { ReadLabelResult } from '../ocr/pipeline';
 import type { ReadResponse } from './api';
 import type { FromWorker, ToWorker } from './readerWorker';
@@ -47,13 +50,24 @@ function tesseract(): Promise<TesseractWorker> {
 
 async function recognize(image: Pixels): Promise<string> {
   const worker = await tesseract();
+  const { data } = await worker.recognize(toCanvas(image));
+  return data.text;
+}
+
+/** The photo's text as lines with confidence and position, for the allergen check. */
+async function readLines(image: Pixels): Promise<TextLine[]> {
+  const worker = await tesseract();
+  const { data } = await worker.recognize(toCanvas(image), {}, { blocks: true });
+  return tesseractLines(data, image.width, image.height);
+}
+
+function toCanvas(image: Pixels): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;
-  // The pixels arrived as a fresh copy from the pipeline worker, so they can be used directly.
+  // The pixels are a copy nothing else uses, so they can be used directly.
   canvas.getContext('2d')!.putImageData(new ImageData(image.data as Uint8ClampedArray<ArrayBuffer>, image.width, image.height), 0, 0);
-  const { data } = await worker.recognize(canvas);
-  return data.text;
+  return canvas;
 }
 
 let pipeline: Worker | null = null;
@@ -101,13 +115,17 @@ function readInWorker(pixels: Pixels): Promise<ReadLabelResult> {
   });
 }
 
-export async function readPhotoInBrowser(file: Blob): Promise<ReadResponse> {
+/** Reads the label; with `lines`, also reads the photo's text as lines for the allergen check. */
+export async function readPhotoInBrowser(file: Blob, { lines = false } = {}): Promise<ReadResponse> {
   const pixels = await decode(file);
   const { width, height } = pixels;
+  // The pipeline worker takes the pixels over, so the line read needs its own copy.
+  const forLines: Pixels | null = lines ? { width, height, data: new Uint8ClampedArray(pixels.data) } : null;
   await tesseract(); // download and start the reader before the clock starts
   const t0 = performance.now();
   const result = await readInWorker(pixels);
-  return { ...result, engine: 'tesseract-browser', ms: Math.round(performance.now() - t0), width, height };
+  const read = forLines ? { lines: await readLines(forLines) } : {};
+  return { ...result, ...read, engine: 'tesseract-browser', ms: Math.round(performance.now() - t0), width, height };
 }
 
 async function decode(file: Blob): Promise<Pixels> {

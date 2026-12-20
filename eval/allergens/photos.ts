@@ -16,8 +16,8 @@ import { join } from 'node:path';
 import { ALLERGENS, checkAllergens, type AllergenKey } from '../../src/allergens/check';
 import { Matcher, type Dictionary } from '../../src/allergens/matcher';
 import type { Pixels } from '../../src/image/filters';
-import { VisionOcr } from '../ocr/vision/vision';
-import { encodePng } from '../ocr/ocr';
+import { createOcr, defaultEngine } from '../ocr/ocr';
+import { grayToPixels, resize, toGray } from '../../src/image/filters';
 
 const UA = 'nutrition-label-checker-eval/0.1 (offline OCR benchmark)';
 const OUT = join(process.cwd(), 'eval', 'real', 'off', 'ingredients');
@@ -104,7 +104,11 @@ async function load(path: string): Promise<Pixels> {
 async function run() {
   const entries: Entry[] = JSON.parse(readFileSync(join(OUT, 'set.json'), 'utf8'));
   const matcher = new Matcher(JSON.parse(readFileSync(join(process.cwd(), 'src', 'allergens', 'allergen_synonyms.json'), 'utf8')) as Dictionary);
-  const vision = new VisionOcr();
+  // OCR_ENGINE=tesseract for the browser version's reader; MIN_EDGE enlarges smaller photos first, as it may.
+  const engine = defaultEngine();
+  const ocr = await createOcr(engine);
+  const minEdge = Number(process.env.MIN_EDGE ?? 0);
+  console.log(`engine ${engine}${minEdge ? `, enlarged to ${minEdge} px` : ''}`);
   let both = 0, textOnly = 0, photoOnly = 0;
   const states = new Map<string, number>();
   const misses: string[] = [];
@@ -112,7 +116,10 @@ async function run() {
   const out = [];
   try {
     for (const e of entries) {
-      const { lines } = await vision.recognize(encodePng(await load(join(OUT, 'images', e.image))));
+      let pixels = await load(join(OUT, 'images', e.image));
+      const long = Math.max(pixels.width, pixels.height);
+      if (minEdge && long < minEdge) pixels = grayToPixels(resize(toGray(pixels), Math.min(3, minEdge / long)));
+      const lines = await ocr.readLines!(pixels);
       const photo = checkAllergens(lines, KEYS);
       const t = matcher.match(e.ingredientsText);
       const inText = new Set(Object.keys({ ...t.contains, ...t.may_contain }));
@@ -126,7 +133,7 @@ async function run() {
       out.push({ ...e, lines, photo, text: t });
     }
   } finally {
-    await vision.close();
+    await ocr.terminate();
   }
   const pct = (n: number, d: number) => `${Math.round((100 * n) / Math.max(1, d))}%`;
   console.log(`${entries.length} ingredient photos`);
@@ -135,7 +142,7 @@ async function run() {
   console.log(`photo results: ${[...states].map(([s, n]) => `${s} ${n}`).join(', ')}`);
   console.log(`\nmissed in the photo (in the typed text):\n${misses.map((m) => `  ${m}`).join('\n') || '  none'}`);
   console.log(`\nonly in the photo:\n${extras.map((m) => `  ${m}`).join('\n') || '  none'}`);
-  writeFileSync(join(process.cwd(), 'eval', 'out', 'allergen-photos.json'), JSON.stringify(out, null, 2) + '\n');
+  writeFileSync(join(process.cwd(), 'eval', 'out', `allergen-photos-${engine}.json`), JSON.stringify(out, null, 2) + '\n');
 }
 
 if (process.argv[2] === 'fetch') await fetchSet(process.argv[3] ?? '', Number(process.argv[4] ?? 8));

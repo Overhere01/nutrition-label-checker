@@ -1,14 +1,20 @@
 /**
- * Allergen checking for the Mac version: a checklist of the nine FDA major allergens, kept on this device, and
- * the result for the ingredient list in the photo. Loaded only in the Mac build, which reads photos with Apple
- * Vision; the browser-only build leaves it out (its reader isn't accurate enough for allergens yet).
+ * Allergen checking: a checklist of the nine FDA major allergens, kept on this device, and the result for the
+ * ingredient list in the photo. The Mac version reads it with Apple Vision; the browser-only version with
+ * Tesseract (`weakReader`), which found 66% of allergens on real ingredient photos against Vision's 93%, so
+ * there the page says so and never reports "none found" without a warning (docs/decisions.md).
  *
  * A reading aid, like the Food Allergen Scanner it comes from: there is no "safe" result.
  */
 import { Fragment, type ReactNode } from 'react';
 import { ALLERGENS, checkAllergens, LOW_CONFIDENCE, type AllergenKey, type AllergenResult, type ReadingWarning, type TextLine } from '../allergens/check';
 
-export function AllergenChoices({ chosen, onChange }: { chosen: AllergenKey[]; onChange: (keys: AllergenKey[]) => void }) {
+/** What the browser-only version says about its reader, measured on 34 real ingredient photos. */
+const WEAK_READER =
+  'This in-browser reader misses words: in tests it found about 2 in 3 of the allergens on real ingredient photos ' +
+  '(the Mac version finds over 9 in 10). Use it to spot allergens, not to rule them out.';
+
+export function AllergenChoices({ chosen, onChange, weakReader = false }: { chosen: AllergenKey[]; onChange: (keys: AllergenKey[]) => void; weakReader?: boolean }) {
   const toggle = (key: AllergenKey, on: boolean) =>
     onChange(ALLERGENS.map((a) => a.key).filter((k) => (k === key ? on : chosen.includes(k))));
   return (
@@ -17,6 +23,10 @@ export function AllergenChoices({ chosen, onChange }: { chosen: AllergenKey[]; o
       <p className="help">
         Each photo's ingredient list is checked for these, including other names for them ("whey" means milk). Your
         choice stays on this device.
+      </p>
+      {weakReader && <p className="help">{WEAK_READER}</p>}
+      <p className="help">
+        <strong>{NOT_A_DOCTOR}</strong>
       </p>
       <div className="allergen-choices">
         {ALLERGENS.map((a) => (
@@ -29,7 +39,60 @@ export function AllergenChoices({ chosen, onChange }: { chosen: AllergenKey[]; o
           </label>
         ))}
       </div>
+      <Findings />
     </div>
+  );
+}
+
+/** Not medical advice: said with the choices and under every result. */
+const NOT_A_DOCTOR =
+  'This doesn\u2019t replace advice from your doctor or allergist. If you have a food allergy, follow their advice, ' +
+  'read every label yourself, and don\u2019t rely on this app to decide what is safe to eat.';
+
+/** Everything the tests found (docs/decisions.md), so people can judge it for themselves. */
+function Findings() {
+  return (
+    <details className="findings-details">
+      <summary>How well allergen checking works (test results)</summary>
+      <p>
+        Tested on 34 real ingredient-list photos from Open Food Facts, holding 88 allergens in all (by each
+        product&rsquo;s typed ingredient list). A small test: real results will vary.
+      </p>
+      <ul>
+        <li>
+          <strong>Mac version (Apple Vision):</strong> found 82 of the 88 allergens (93%).
+        </li>
+        <li>
+          <strong>Browser version (Tesseract):</strong> found 58 of the 88 (66%), about 2 in 3.
+        </li>
+        <li>
+          Neither version said &ldquo;none found&rdquo; for an allergen that was there: each miss came with &ldquo;check
+          carefully&rdquo; or &ldquo;no ingredient list found&rdquo;. That is a result of 34 photos, not a promise.
+        </li>
+        <li>
+          The browser version almost never says &ldquo;none found&rdquo; even when an allergen is absent (0 of 218
+          checks, against 54 for the Mac version), so it can point out allergens but can&rsquo;t rule them out.
+        </li>
+        <li>
+          Why the browser version misses allergens: on 7 photos it read the whole label as noise (half its misses);
+          curved, shiny or busy packaging and photos showing more than one panel are the usual cause. On 5 more it read
+          the list but garbled a word or dropped a line or the &ldquo;Ingredients&rdquo; heading. 2 photos defeated
+          both versions (text too small or blurry, or the list differed from the typed one).
+        </li>
+        <li>
+          False alarms: allergen-free products whose &ldquo;free from&rdquo; statement names allergens can come out red
+          or amber, especially in the browser version.
+        </li>
+        <li>Sideways ingredient photos are not turned yet: hold the phone so the text is upright.</li>
+        <li>
+          Labels change, and words such as &ldquo;natural flavors&rdquo; or &ldquo;spices&rdquo; can hide allergens that
+          no reader can see.
+        </li>
+      </ul>
+      <p>
+        For the best reading: fill the frame with the ingredient list, flat and upright, in even light without glare.
+      </p>
+    </details>
   );
 }
 
@@ -44,7 +107,7 @@ const WARNING_TEXT = (w: ReadingWarning) =>
 
 const READ_THE_LABEL = 'Always read the full label yourself. This is a reading aid, not medical advice.';
 
-export function AllergenResultCard({ lines, chosen }: { lines: TextLine[] | undefined; chosen: AllergenKey[] }) {
+export function AllergenResultCard({ lines, chosen, weakReader = false }: { lines: TextLine[] | undefined; chosen: AllergenKey[]; weakReader?: boolean }) {
   if (!chosen.length) {
     return (
       <article className="verdict tone-neutral allergen-result">
@@ -57,7 +120,11 @@ export function AllergenResultCard({ lines, chosen }: { lines: TextLine[] | unde
     return (
       <article className="verdict tone-neutral allergen-result">
         <h3>Allergens</h3>
-        <p className="headline">Not checked: allergen checking needs Apple Vision on a Mac.</p>
+        <p className="headline">
+          {weakReader
+            ? 'Not checked: your allergens were chosen after this photo was read. Choose the photo again to check it.'
+            : 'Not checked: allergen checking needs Apple Vision on a Mac.'}
+        </p>
       </article>
     );
   }
@@ -67,7 +134,9 @@ export function AllergenResultCard({ lines, chosen }: { lines: TextLine[] | unde
   const { tone, icon, headline } = {
     contains: { tone: 'bad', icon: '✗', headline: `Contains ${list(red.map((f) => f.name))}` },
     check: { tone: 'warn', icon: '!', headline: amber.length ? `Check carefully: ${list(amber.map((f) => f.name))}` : 'Check carefully' },
-    'none-found': { tone: 'neutral', icon: '•', headline: 'None of your allergens found in the text scanned' },
+    'none-found': weakReader
+      ? { tone: 'warn', icon: '!', headline: 'None of your allergens found, but this reader often misses words' }
+      : { tone: 'neutral', icon: '•', headline: 'None of your allergens found in the text scanned' },
     'no-list': { tone: 'neutral', icon: '•', headline: 'No ingredient list found in this photo' },
   }[result.state];
 
@@ -116,6 +185,10 @@ export function AllergenResultCard({ lines, chosen }: { lines: TextLine[] | unde
             ? 'That doesn\u2019t make it safe: labels change, and ingredients such as \u201cnatural flavors\u201d can hide allergens.'
             : null}{' '}
         {READ_THE_LABEL}
+      </p>
+      {weakReader && <p className="help">{WEAK_READER}</p>}
+      <p className="help">
+        <strong>{NOT_A_DOCTOR}</strong>
       </p>
       {lines.length > 0 && <TextRead lines={lines} result={result} />}
     </article>

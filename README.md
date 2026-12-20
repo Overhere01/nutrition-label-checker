@@ -2,8 +2,8 @@
 
 Reads a photo of a US Nutrition Facts panel and checks the numbers against simple
 rules: the 10:1 carbohydrate-to-fiber rule for grain products, a daily added-sugar
-budget, and the share of daily calories per serving. The Mac version also checks a photo of the
-ingredient list for the allergens you choose (see [Allergens](#allergens-mac-version)).
+budget, and the share of daily calories per serving. It also checks a photo of the ingredient
+list for the allergens you choose (see [Allergens](#allergens)), most reliably in the Mac version.
 
 **Try it in your browser:** https://overhere01.github.io/nutrition-label-checker/ — photos are
 read on your device and never uploaded. That version uses Tesseract in the browser, which misses
@@ -42,7 +42,7 @@ just run `npm run app:phone` on the Mac whenever you want to use the phone.
 the Xcode command line tools; Tesseract elsewhere, which is much weaker on real photos). Check
 any value marked *check* or *low* against the label, fix it in the table, and the verdicts update.
 
-## Allergens (Mac version)
+## Allergens
 
 Tick your allergens under **Your allergens** (the nine FDA major allergens; the choice stays on
 the device), then photograph the ingredient list. The app checks the list, from the word
@@ -53,12 +53,48 @@ names ("whey" means milk), using the dictionary and matcher of the Food Allergen
 - **Amber, "Check carefully":** only in a "may contain" or facility statement, or a term that may
   not count (a likely misread, a highly refined oil, "dairy-free"), or part of the list was hard
   to read or touches the photo's edge.
-- **Gray:** none of your allergens in the text read. It never says "safe".
+- **Gray:** none of your allergens in the text read. It never says "safe". In the browser version
+  this is amber, with a warning that its reader misses words.
 - No ingredient list in the photo (a nutrition panel alone) says so instead of gray.
 
-It's a reading aid, not medical advice: always read the full label. Only the Mac version has it;
-the browser version's reader isn't accurate enough yet. "Text the app read" shows every line
-read, with matches marked, so you can check the reading.
+**It's a reading aid, not medical advice, and it doesn't replace advice from your doctor or
+allergist.** If you have a food allergy, follow their advice, read every label yourself, and don't
+rely on this app to decide what is safe to eat. "Text the app read" shows every line read, with
+matches marked, so you can check the reading.
+
+### How well it works (test results)
+
+Tested on 34 real ingredient-list photos from Open Food Facts holding 88 allergens in all, judged
+against each product's typed ingredient list (`eval/allergens/photos.ts`). A small test: real
+results will vary. The page shows the same findings under **How well allergen checking works**.
+
+| | Mac version (Apple Vision) | Browser version (Tesseract) |
+|---|---|---|
+| Allergens found | 82 of 88 (93%) | 58 of 88 (66%) |
+| A missed allergen shown as "none found" | 0 | 0 |
+| "None found" when the allergen is absent | 54 of 218 checks | 0 of 218 |
+
+- Each miss came with "check carefully" or "no ingredient list found", in both versions. That is a
+  result of 34 photos, not a promise.
+- The browser version almost never gives "none found", so it can point out allergens but can't
+  rule them out. The page says so, and shows its "none found" in amber with a warning.
+- **Why the browser version misses allergens.** Tesseract was built for flat, evenly lit scanned
+  pages; Apple Vision for photos. Of its 30 misses:
+  - 15 (7 photos): the whole label read as noise. Curved, shiny or busy packaging, and photos
+    showing more than one panel (it read a nutrition panel instead of the list beside it).
+  - 10 (5 photos): the list was read, but an allergen word came out garbled ("THAN HDAON RATE"),
+    a line was dropped, or the "Ingredients" heading was lost.
+  - 5 (2 photos): Apple Vision missed them too: text too small or blurry, or the list on the
+    package differed from the typed one.
+- False alarms: allergen-free products whose "free from" statement names allergens can come out
+  red or amber, more often in the browser version.
+- Sideways ingredient photos are not turned yet.
+- Labels change, and words such as "natural flavors" or "spices" can hide allergens no reader can see.
+- The browser version reads the ingredient lines only when you have chosen allergens, which adds a
+  few seconds.
+
+For the best reading, fill the frame with the ingredient list, flat and upright, in even light
+without glare.
 
 ## Layout
 
@@ -94,6 +130,7 @@ npm run eval:real # score the pipeline on those photos, using the hand audit in 
                   # (both evals reuse OCR results from eval/out/ocr-cache/; OCR_CACHE=0 for fresh OCR)
 npx tsx eval/allergens/parity.ts <food-allergen-scanner>  # the allergen matcher gives matcher.py's output
 npx tsx eval/allergens/photos.ts run  # allergens found in real ingredient photos vs their typed text
+                                      # (OCR_ENGINE=tesseract for the browser version's reader)
 npm run typecheck # strict TypeScript
 npm run samples   # regenerate public/samples/
 npm run app:dev   # the app with live reload (no service worker)
