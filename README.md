@@ -2,7 +2,8 @@
 
 Reads a photo of a US Nutrition Facts panel and checks the numbers against simple
 rules: the 10:1 carbohydrate-to-fiber rule for grain products, a daily added-sugar
-budget, and the share of daily calories per serving. It also checks a photo of the ingredient
+budget, and the share of daily calories per serving. It also shows protein density (grams of
+protein per 100 calories), as information rather than a pass or fail, and checks a photo of the ingredient
 list for the allergens you choose (see [Allergens](#allergens)), most reliably in the Mac version.
 
 **Try it in your browser:** https://overhere01.github.io/nutrition-label-checker/ — photos are

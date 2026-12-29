@@ -141,7 +141,7 @@ export function App() {
         </div>
         <p className="lede">
           Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories,
-          or the ingredient list to check it for your allergens.
+          and see its protein density, or the ingredient list to check it for your allergens.
         </p>
         <p className="engine" aria-live="polite">
           {IN_BROWSER ? (
@@ -454,6 +454,24 @@ function Verdicts({ evaluation, settings }: { evaluation: Evaluation; settings: 
       >
         {calories.macroShares && <MacroBar shares={calories.macroShares} />}
       </Verdict>
+      <Verdict
+        title="Protein density"
+        tone="neutral"
+        headline={
+          calories.proteinPer100Calories !== null
+            ? `${round1(calories.proteinPer100Calories)} g per 100 calories`
+            : calories.calories === 0
+              ? 'No calories to compare'
+              : 'Needs protein and calories'
+        }
+        detail={
+          calories.proteinPer100Calories !== null
+            ? '10 g or more is a common rule of thumb for a high-protein food. Nuts, beans and whole grains are usually lower and still nutritious.'
+            : calories.calories === 0
+              ? undefined
+              : 'Type in the missing value under Values per serving.'
+        }
+      />
       <Verdict
         title="Do the numbers add up?"
         tone={issues.some((i) => i.severity === 'error') ? 'bad' : issues.length > 0 ? 'warn' : 'good'}

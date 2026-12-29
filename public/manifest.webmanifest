@@ -1,7 +1,7 @@
 {
   "name": "Nutrition Label Checker",
   "short_name": "Label Check",
-  "description": "Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories.",
+  "description": "Photograph a US Nutrition Facts label to check it against the 10:1 grain rule, your sugar budget and your calories, and see its protein density.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

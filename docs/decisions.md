@@ -14,6 +14,10 @@ Written without a product brief, so each of these is a guess to confirm.
   It is a flag, not a fail; the verdict fails only when the day's budget is exceeded.
 - **Calorie share**: share of a 2,000 kcal day (configurable), plus the fat/carb/protein split by
   9/4/4 kcal/g and the share of calories from added sugar.
+- **Protein density**: grams of protein per 100 calories, shown for information and never as a pass
+  or fail, because nuts, beans and whole grains fall short of 10 g and are still nutritious. The 10 g
+  benchmark is a rule of thumb, not an official standard; [Penn State Health](https://www.pennstatehealth.org/sites/default/files/Hershey%20Medical%20Center/Surgical-Weight-Loss/Finding-Foods-High-in-Protein.pdf)
+  teaches a version of it. Not called "10:1", which would clash with the grain check.
 - **Sanity checks** allow for FDA label rounding (about 0.5 g per gram value, 10 kcal for calories)
   and the 20% calorie tolerance. Fiber may count 0 to 4 kcal/g, so high-fiber foods don't trip the
   calorie check.

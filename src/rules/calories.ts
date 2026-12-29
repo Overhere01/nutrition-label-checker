@@ -20,6 +20,8 @@ export interface CalorieShareResult {
   macroShares: { fat: number; carbohydrate: number; protein: number } | null;
   /** Share of label calories from added sugar (4 kcal/g). Null when either is missing or calories are 0. */
   addedSugarCalorieShare: number | null;
+  /** Protein density: grams of protein per 100 label calories. Null when either is missing or calories are 0. */
+  proteinPer100Calories: number | null;
 }
 
 export function calorieShare(
@@ -50,10 +52,14 @@ export function calorieShare(
       ? (facts.addedSugarsG * 4) / facts.calories
       : null;
 
+  const proteinPer100Calories =
+    p !== undefined && facts.calories !== undefined && facts.calories > 0 ? (p * 100) / facts.calories : null;
+
   return {
     calories: eaten,
     dailyShare: eaten === null ? null : eaten / target,
     macroShares,
     addedSugarCalorieShare,
+    proteinPer100Calories,
   };
 }
