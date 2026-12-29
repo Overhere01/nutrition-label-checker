@@ -33,7 +33,7 @@ const { recognize } = cachedRecognize('tesseract', ocr.recognizePixels);
 const rows: { file: string; passes: string; reads: number; mp: number }[] = [];
 for (const f of files) {
   let reads = 0, mp = 0;
-  const r = await readLabel(await load(f), async (p) => (reads++, (mp += (p.width * p.height) / 1e6), recognize(p)), readOptionsFor('tesseract'));
+  const r = await readLabel(await load(f), async (p) => (reads++, (mp += (p.width * p.height) / 1e6), recognize(p)), { ...readOptionsFor('tesseract'), ...(JSON.parse(process.env.READ_OPTIONS ?? '{}') as object) });
   rows.push({ file: f.split('/').pop()!, passes: r.passes.join(',') + (r.ingredientsOnly ? ' (ingredients only)' : ''), reads, mp });
 }
 await ocr.terminate();

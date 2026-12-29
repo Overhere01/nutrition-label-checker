@@ -455,3 +455,26 @@ the browser, a cashew bag 33 s.
   unchanged (1,505 and 2,139 values correct).
 - The page says "This looks like an ingredient list, so it wasn't searched for a nutrition panel."
 
+## Cheaper zoomed tiles for Tesseract (2026-12-20)
+
+The tile fallback (a panel small in the frame) reads nine overlapping half-size tiles zoomed 2× up to
+2,400 px: about 27 MP of reading per photo that needs it. The layout is now an option (`tiles` in
+`ReadLabelOptions`), measured with `READ_OPTIONS` on the 227 nutrition photos and `eval/real/cost.ts`.
+
+| Tesseract tiles | Values correct | Wrong | Wrong at ≥0.8 | MP per nutrition photo | MP per ingredient photo |
+|---|---|---|---|---|---|
+| 3×3, 2× up to 2,400 px (before) | 1,505 | 315 | 32 | 9.0 | 13.8 |
+| **3×3, 1.5× up to 2,000 px** | **1,508** | **305** | **29** | **7.4** | **10.8** |
+| 2×2 of 60%, 2× | 1,481 | 292 | 29 | 7.7 | 11.3 |
+| 2×2 of 60%, 1.5× | 1,480 | 294 | 29 | 6.6 | 9.4 |
+| 3×3, no zoom | 1,487 | 303 | 27 | 6.2 | 8.7 |
+
+- 1.5× keeps the nine tiles and cuts each tile's pixels by 44%; it reads slightly more right and fewer wrong,
+  so it is the browser version's layout now. Fewer tiles miss panels that fall between them; no zoom leaves
+  small text too small.
+- Vision with the same tiles: 2,139 correct either way, 76 wrong instead of 74 (none at ≥0.8). Vision is fast
+  and gains nothing, so the Mac version keeps 2×.
+- Timed in Node on the cashew ingredient photo (a blurry photo showing part of a panel): 26.7 s → 23.2 s, the
+  nine tile readings 7.2 s → 4.8 s. The largest single cost there is not the tiles but the blurry pass read at
+  twice the size (3,000×4,000 px, 8.8 s), plus about 5 s of deconvolution.
+

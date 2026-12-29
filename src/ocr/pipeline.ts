@@ -28,6 +28,18 @@ export interface ReadLabelOptions {
    * a size the engine reads well. Default 0 (off).
    */
   minLongEdge?: number;
+  /** How the zoomed-tile fallback cuts and enlarges the image. Default: 3×3 tiles of half the image, 2× zoom, 2400 px. */
+  tiles?: TileLayout;
+}
+
+export interface TileLayout {
+  /** Tiles per side. */
+  grid: number;
+  /** Each tile's width and height, as a share of the image's; tiles are spread evenly so they overlap. */
+  size: number;
+  /** Enlargement of each tile, capped so its long edge stays at or under maxEdge. */
+  zoom: number;
+  maxEdge: number;
 }
 
 export interface ReadLabelResult extends ParseResult {
@@ -73,11 +85,8 @@ const NUTRIENTS = [
   'calories', 'totalFatG', 'saturatedFatG', 'transFatG', 'cholesterolMg', 'sodiumMg',
   'totalCarbohydrateG', 'dietaryFiberG', 'totalSugarsG', 'addedSugarsG', 'proteinG',
 ] as const;
-/** Tiles are half the image on each side, stepped by a quarter: 3×3 tiles, each overlapping its neighbours by half. */
-const TILE_STARTS = [0, 0.25, 0.5];
-const TILE_ZOOM = 2;
-/** A tile is zoomed less if that would make it bigger than this (px, long edge). */
-const TILE_MAX_EDGE = 2400;
+/** Tiles are half the image on each side, stepped by a quarter: 3×3 tiles, each overlapping its neighbours by half, zoomed 2× up to 2400 px. */
+const DEFAULT_TILES: TileLayout = { grid: 3, size: 0.5, zoom: 2, maxEdge: 2400 };
 
 /**
  * Deconvolve with this share of the estimated blur. The full estimate over-sharpens and
@@ -131,7 +140,7 @@ export async function readLabel(image: Pixels, recognize: Recognize, options: Re
   }
 
   if (count(fields) < sparse) {
-    fields = fillFromTiles(fields, await readTiles(gray, recognize));
+    fields = fillFromTiles(fields, await readTiles(gray, recognize, options.tiles ?? DEFAULT_TILES));
     passes = [...passes, 'tiles'];
   }
   return { ...finalizeFields(fields), blurSigma: sigma, passes };
@@ -164,12 +173,13 @@ async function readBlurry(
 }
 
 /** OCRs nine overlapping zoomed tiles and merges them by vote among the tiles that read each field. */
-async function readTiles(gray: Gray, recognize: Recognize): Promise<ParsedFields> {
+async function readTiles(gray: Gray, recognize: Recognize, layout: TileLayout): Promise<ParsedFields> {
   const sets: ParsedFields[] = [];
-  for (const y of TILE_STARTS) {
-    for (const x of TILE_STARTS) {
-      const tile = crop(gray, x, y, 0.5, 0.5);
-      const zoom = Math.min(TILE_ZOOM, TILE_MAX_EDGE / Math.max(tile.width, tile.height));
+  const starts = Array.from({ length: layout.grid }, (_, i) => (layout.grid === 1 ? 0 : (i * (1 - layout.size)) / (layout.grid - 1)));
+  for (const y of starts) {
+    for (const x of starts) {
+      const tile = crop(gray, x, y, layout.size, layout.size);
+      const zoom = Math.min(layout.zoom, layout.maxEdge / Math.max(tile.width, tile.height));
       sets.push(readFields(await recognize(grayToPixels(zoom > 1 ? resize(tile, zoom) : tile))));
     }
   }
