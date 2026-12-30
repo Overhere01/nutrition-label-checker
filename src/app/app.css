@@ -575,6 +575,24 @@ input[type='text'] {
   color: var(--accent);
 }
 
+/* Narrow phones: shrink the table's fixed widths so the page doesn't slide sideways. */
+@media (max-width: 400px) {
+  .values th,
+  .values td {
+    padding-inline: 2px;
+  }
+  .values input {
+    width: 4.2em;
+  }
+  .values .unit {
+    min-width: 0;
+  }
+  .values .trust {
+    padding-inline: 6px;
+    white-space: normal;
+  }
+}
+
 .empty p {
   color: var(--muted);
 }
