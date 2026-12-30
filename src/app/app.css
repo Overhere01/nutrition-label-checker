@@ -234,6 +234,18 @@ input:focus-visible {
   margin-top: 12px;
 }
 
+/* Touch screens: links tall enough for a fingertip. */
+@media (pointer: coarse) {
+  .samples {
+    align-items: center;
+    row-gap: 0;
+  }
+  .samples .link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .summary {
   margin: 0;
   font-size: 14px;
