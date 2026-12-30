@@ -178,6 +178,7 @@ code {
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 12px;
 }
@@ -603,6 +604,12 @@ input[type='text'] {
 
 .secondary:hover {
   background: #eaf1fc;
+}
+
+@media not (pointer: coarse) {
+  .touch-only {
+    display: none;
+  }
 }
 
 /* Installed app: leave room for the phone's status bar and home indicator. */

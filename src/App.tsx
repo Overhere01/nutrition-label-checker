@@ -313,6 +313,12 @@ function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string 
     const f = files?.[0];
     if (f) onFile(f);
   };
+  const openPicker = (camera: boolean) => {
+    // With `capture`, phones open the camera and skip the photo library.
+    if (camera) input.current?.setAttribute('capture', 'environment');
+    else input.current?.removeAttribute('capture');
+    input.current?.click();
+  };
   return (
     <div className="card">
       <div
@@ -340,8 +346,11 @@ function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string 
         )}
       </div>
       <div className="row">
-        <button type="button" className="primary" onClick={() => input.current?.click()} disabled={reading || disabled}>
+        <button type="button" className="primary" onClick={() => openPicker(false)} disabled={reading || disabled}>
           {photoUrl ? 'Choose another photo' : 'Choose a photo'}
+        </button>
+        <button type="button" className="secondary touch-only" onClick={() => openPicker(true)} disabled={reading || disabled}>
+          Take a photo
         </button>
         <input
           ref={input}
