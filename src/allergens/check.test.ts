@@ -207,6 +207,24 @@ describe('checkReadings', () => {
     expect(checkReadings([line('Net wt 3 oz', 0.5)], [{ label: 'Left half', lines: part }], ['milk']).state).toBe('no-list');
   });
 
+  it('keeps a warning the whole photo read when a half cut its start off', () => {
+    const whole = [line('INGREDIENTS: WALNUTS, SALT.', 0.2), line('PROCESSED ON EQUIPMENT THAT ALSO', 0.3), line('PROCESSES MILK, SOY, WHEAT.', 0.4)];
+    const left = [line('INGREDIENTS: WALNUTS, SAL', 0.2), line('PROCESSED ON EQUIPMENT', 0.3), line('PROCESSES MILK, SOY, WHE/', 0.4)];
+    const r = checkReadings(whole, [{ label: 'Left half', lines: left }], ['milk', 'tree_nuts', 'soybeans']);
+    expect(r.findings.map((f) => [f.key, f.level, f.precautionaryOnly])).toEqual([
+      ['tree_nuts', 'red', false], ['milk', 'amber', true], ['soybeans', 'amber', true],
+    ]);
+  });
+
+  it('still counts an ingredient only a half could read, even when the whole photo has it in a warning', () => {
+    const whole = [line('INGREDIENTS: M1K, SUGAR.', 0.2), line('MAY CONTAIN MILK, SOY.', 0.4)];
+    const elsewhere = [line('INGREDIENTS: MILK, SUGAR.', 0.2), line('CONTAIN MILK, SOY.', 0.4)];
+    expect(checkReadings(whole, [{ label: 'Left half', lines: elsewhere }], ['milk']).state).toBe('contains');
+    // Another column at the same height.
+    const beside = [line('MILK, SUGAR, CREAM, FLOUR', 0.4)];
+    expect(checkReadings(whole, [{ label: 'Right half', lines: beside }], ['milk']).state).toBe('contains');
+  });
+
   it('drops a probable misreading when another reading has the real name', () => {
     const r = checkReadings([line('INGREDIENTS: SUYBEAN', 0.2)], [{ label: 'Left half', lines: [line('SOYBEAN', 0.2)] }], ['soybeans']);
     expect(r.findings).toMatchObject([{ level: 'red', terms: ['soybean'], misreadOf: [] }]);

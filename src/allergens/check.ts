@@ -217,10 +217,33 @@ function misreadFindings(read: TextLine[], keys: readonly AllergenKey[]): Findin
   });
 }
 
-/** A reading of part of the photo (browser version): its lines are relative to that part. */
+/** A reading of a full-height part of the photo (browser version): x is relative to that part, y to the whole photo. */
 export interface PartReading {
   label: string;
   lines: TextLine[];
+}
+
+/** Whether a part's line is the same printed line as one read from the whole photo: same height, at least half its words. */
+function sameLine(part: TextLine, whole: TextLine): boolean {
+  const overlap = Math.min(part.maxY, whole.maxY) - Math.max(part.minY, whole.minY);
+  if (overlap * 2 < Math.min(part.maxY - part.minY, whole.maxY - whole.minY)) return false;
+  const words = tokens(part.text);
+  const inWhole = new Set(tokens(whole.text));
+  return words.filter((w) => inWhole.has(w)).length * 2 >= words.length;
+}
+
+/**
+ * What a part adds to the whole photo's findings. A part can cut "on equipment that also processes milk" down to
+ * "processes milk", which looks like an ingredient. So when the whole photo names an allergen only in such a warning,
+ * the part's copy of those lines doesn't count for it; the allergen anywhere else in the part still does.
+ */
+function partFindings(part: TextLine[], whole: TextLine[], main: AllergenResult, chosen: readonly AllergenKey[]): Finding[] {
+  return checkAllergens(part, chosen).findings.flatMap((f) => {
+    const inWarning = main.findings.find((m) => m.key === f.key && m.precautionaryOnly);
+    if (f.level !== 'red' || !inWarning) return [f];
+    const warning = whole.filter((l) => checkAllergens([l], [f.key]).findings.length > 0);
+    return checkAllergens(part.filter((l) => !warning.some((w) => sameLine(l, w))), [f.key]).findings;
+  });
 }
 
 /**
@@ -233,7 +256,7 @@ export interface PartReading {
 export function checkReadings(whole: TextLine[], parts: readonly PartReading[], chosen: readonly AllergenKey[]): AllergenResult {
   const main = checkAllergens(whole, chosen);
   if (!parts.length) return main;
-  const all = [main.findings, ...parts.map((p) => checkAllergens(p.lines, chosen).findings)];
+  const all = [main.findings, ...parts.map((p) => partFindings(p.lines, whole, main, chosen))];
   const findings: Finding[] = [];
   for (const { key } of ALLERGENS) {
     const every = all.flatMap((fs) => fs.filter((f) => f.key === key));

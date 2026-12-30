@@ -534,3 +534,7 @@ or "facility" + "that/which (also) processes, makes, handles..."); `matcher.ts` 
   statement, none an ingredient.
 - A "Contains" after the statement stays plain even when the period between them wasn't read.
 - These allergens now read "May contain milk" on the page instead of "Milk, check carefully".
+- Browser version: a half can cut the statement's start off ("processes milk, soy"), and red from any reading won.
+  Now, when the whole photo names an allergen only in a warning, a half's copy of that same line (same height, at
+  least half its words) doesn't count for it. The allergen anywhere else in the half still does. On the 55 photos
+  17 results went from "Contains" to "may contain", each read and each in such a statement; none disappeared.
