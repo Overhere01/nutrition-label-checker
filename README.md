@@ -21,6 +21,16 @@ It's a PWA: in Chrome or Edge use **Install app** (or the install icon in the ad
 Safari use File → Add to Dock. Once opened, it works without the server for typed-in values;
 reading a photo needs `npm run app` running. Your sugar budget and calorie target are remembered.
 
+### Saved foods and today's sugar
+
+Under **Keep this food**, name a checked label to save it, or tap **I ate this** to add it to **Added
+sugar today**. Values the reader was unsure of must be confirmed against the label first. A saved food opens
+again without a photo, and **Ate it** adds one serving. To edit one, open it, change it and save it under the
+same name. The daily total starts again each day.
+
+Both are kept only in that browser: they don't sync between devices, and clearing its data deletes them.
+Photos and allergen results aren't saved.
+
 ### On your phone
 
 ```bash

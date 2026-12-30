@@ -478,3 +478,18 @@ The tile fallback (a panel small in the frame) reads nine overlapping half-size 
   nine tile readings 7.2 s → 4.8 s. The largest single cost there is not the tiles but the blurry pass read at
   twice the size (3,000×4,000 px, 8.8 s), plus about 5 s of deconvolution.
 
+
+## Saved foods and today's sugar (2026-12-30)
+
+- **What is kept** (localStorage, `src/app/foods.ts`): each food's name, corrected values and grain answer; for
+  today, each meal's name, servings and grams of sugar. Verdicts are worked out again, so they follow the current
+  targets. A log entry has its own grams, so editing a food doesn't change what was eaten.
+- **Not kept:** photos (the page says they never leave the device), and allergen results: recipes change, so an
+  old "none found" could be dangerous.
+- "Added sugar already eaten today" is no longer a setting: it is the log's total plus "Other added sugar today".
+  A meal just logged is left out of "already eaten" while its label is on screen, so it isn't counted twice.
+- Values marked check or low have to be confirmed or corrected before saving or logging, because a saved mistake
+  repeats. This can't catch a misread the reader was sure of (the sample granola bar's 35 g serving reads as
+  359 g at 95% in the browser version).
+- A new photo clears the old values while it is read, so they can't be saved under the new food's name.
+- Changes start from what is stored, not what the page last showed, so two open tabs don't undo each other.

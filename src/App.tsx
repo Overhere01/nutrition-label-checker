@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { health, pair, readPhoto, type ReadResponse } from './app/api';
-import { evaluate, GRAIN_EXAMPLES, trustOf, type Evaluation, type Settings } from './app/evaluate';
+import { DEFAULT_SETTINGS, evaluate, GRAIN_EXAMPLES, trustOf, type Evaluation, type Settings } from './app/evaluate';
 import { loadSettings, saveSettings } from './app/storage';
+import { KeepFoodCard, SavedFoodsCard, TodayCard } from './app/FoodCards';
+import { findFood, FOODS_KEY, logEntry, parseDay, parseFoods, putFood, sugarToday, TODAY_KEY, useStored, type SavedFood } from './app/foods';
 import { loadProfile, saveProfile } from './allergens/profile';
 import { useInstallPrompt } from './app/install';
 import type { NutrientField, NutritionFacts } from './rules';
@@ -54,6 +56,12 @@ export function App() {
   const [values, setValues] = useState<Partial<Record<NutrientField, string>>>({});
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [allergens, setAllergens] = useState(loadProfile);
+  const [foods, updateFoods] = useStored(FOODS_KEY, parseFoods);
+  const [today, updateToday, refreshToday] = useStored(TODAY_KEY, parseDay);
+  const [todayMessage, setTodayMessage] = useState('');
+  /** The food being checked: `key` changes with each new one, `loggedId` is its entry in today's log once eaten. */
+  const [food, setFood] = useState<{ key: number; saved: SavedFood | null; loggedId: string | null }>({ key: 0, saved: null, loggedId: null });
+  const results = useRef<HTMLElement>(null);
   const install = useInstallPrompt();
 
   useEffect(() => saveSettings(settings), [settings]);
@@ -84,7 +92,30 @@ export function App() {
     };
   }, [checkServer]);
 
+  // A page left open past midnight starts the new day's log.
+  useEffect(() => {
+    const onDay = () => today.day !== new Date().toDateString() && refreshToday();
+    const timer = setInterval(onDay, 60_000);
+    document.addEventListener('visibilitychange', onDay);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onDay);
+    };
+  }, [today.day, refreshToday]);
+
+  /** Starts on another food. The answers saved with an opened food don't carry over to the next one. */
+  const startFood = useCallback(
+    (next: SavedFood | null) => {
+      if (next || food.saved)
+        setSettings((s) => ({ ...s, isGrainProduct: next?.isGrainProduct ?? DEFAULT_SETTINGS.isGrainProduct, servingsEaten: DEFAULT_SETTINGS.servingsEaten }));
+      setValues(next ? valuesOf(next.facts) : {});
+      setFood((f) => ({ key: f.key + 1, saved: next, loggedId: null }));
+    },
+    [food.saved],
+  );
+
   const read = useCallback(async (file: Blob) => {
+    startFood(null);
     setPhotoUrl((old) => {
       if (old) URL.revokeObjectURL(old);
       return URL.createObjectURL(file);
@@ -92,7 +123,7 @@ export function App() {
     setStatus({ kind: 'reading' });
     try {
       const result = await readWithReader(file, wantLines.current);
-      setValues(Object.fromEntries(ROWS.map((r) => [r.field, numberText(result.facts[r.field])])));
+      setValues(valuesOf(result.facts));
       setStatus({ kind: 'done', read: result });
     } catch (err) {
       const unreachable = !IN_BROWSER && err instanceof TypeError; // fetch could not connect at all
@@ -104,7 +135,7 @@ export function App() {
           : (err as Error).message,
       });
     }
-  }, []);
+  }, [startFood]);
 
   // Paste a photo from the clipboard anywhere on the page.
   useEffect(() => {
@@ -124,9 +155,35 @@ export function App() {
     }
     return f;
   }, [values]);
-  const evaluation = useMemo(() => evaluate(facts, settings), [facts, settings]);
+  const logged = today.entries.some((e) => e.id === food.loggedId);
+  const evaluation = useMemo(
+    () => evaluate(facts, { ...settings, sugarEatenTodayG: sugarToday(today, food.loggedId) }),
+    [facts, settings, today, food.loggedId],
+  );
   const result = status.kind === 'done' ? status.read : null;
   const showResults = result !== null || Object.keys(values).length > 0;
+
+  const openFood = (saved: SavedFood) => {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    setPhotoUrl(null);
+    setStatus({ kind: 'idle' });
+    startFood(saved);
+    results.current?.focus();
+  };
+  const saveFood = (name: string) => {
+    const existed = findFood(foods, name) !== undefined;
+    const kept = updateFoods((all) => putFood(all, { name, facts, isGrainProduct: settings.isGrainProduct }));
+    return kept ? `${name} ${existed ? 'updated' : 'saved'}.` : NOT_KEPT;
+  };
+  /** Adds a meal to today and returns what to tell the person. */
+  const eat = (name: string, eaten: NutritionFacts, servings: number, isCurrent: boolean) => {
+    const entry = logEntry(name, eaten, servings);
+    if (!entry) return `${name} has no sugar value to count. Open it and type one in.`;
+    const kept = updateToday((log) => ({ ...log, entries: [...log.entries, entry] }));
+    if (isCurrent) setFood((f) => ({ ...f, loggedId: entry.id }));
+    setTodayMessage('');
+    return kept ? `${name} added to today.` : NOT_KEPT;
+  };
 
   return (
     <div className="page">
@@ -174,13 +231,31 @@ export function App() {
             </p>
           )}
           {result && <ReadSummary read={result} />}
+          <TodayCard
+            key={today.day}
+            log={today}
+            budgetG={Math.max(1, settings.dailySugarBudgetG)}
+            message={todayMessage}
+            onRemove={(id) => {
+              updateToday((log) => ({ ...log, entries: log.entries.filter((e) => e.id !== id) }));
+              setTodayMessage('');
+            }}
+            onOther={(otherSugarG) => setTodayMessage(updateToday((log) => ({ ...log, otherSugarG })) ? '' : NOT_KEPT)}
+          />
+          <SavedFoodsCard
+            foods={foods}
+            disabled={status.kind === 'reading'}
+            onOpen={openFood}
+            onEat={(f) => setTodayMessage(eat(f.name, f.facts, 1, false))}
+            onDelete={(f) => updateFoods((all) => all.filter((x) => x.name !== f.name))}
+          />
           <Suspense fallback={null}>
             <AllergenChoices chosen={allergens} onChange={setAllergens} weakReader={IN_BROWSER} />
           </Suspense>
-          <SettingsPanel settings={settings} onChange={setSettings} />
+          <SettingsPanel key={food.saved ? food.key : 'new'} settings={settings} onChange={setSettings} />
         </section>
 
-        <section className="column" aria-label="Results">
+        <section className="column" aria-label="Results" ref={results} tabIndex={-1}>
           {result && (
             <Suspense fallback={null}>
               <AllergenResultCard lines={result.lines} parts={result.parts ?? []} chosen={allergens} weakReader={IN_BROWSER} />
@@ -188,8 +263,20 @@ export function App() {
           )}
           {showResults ? (
             <>
-              <Verdicts evaluation={evaluation} settings={settings} />
+              <Verdicts evaluation={evaluation} settings={settings} logged={logged} />
               <ValuesTable values={values} read={result} onChange={(field, text) => setValues((v) => ({ ...v, [field]: text }))} />
+              {!(result?.ingredientsOnly && Object.keys(facts).length === 0) && status.kind !== 'reading' && (
+                <KeepFoodCard
+                  key={food.key}
+                  initialName={food.saved?.name ?? ''}
+                  facts={facts}
+                  servings={settings.servingsEaten}
+                  foods={foods}
+                  unsure={unsureValues(result, facts)}
+                  onSave={saveFood}
+                  onEat={(name) => eat(name, facts, settings.servingsEaten, true)}
+                />
+              )}
             </>
           ) : (
             <EmptyResults reading={status.kind === 'reading'} onManual={() => setValues({ calories: '' })} />
@@ -364,7 +451,6 @@ function SettingsPanel({ settings, onChange }: { settings: Settings; onChange: (
           help="25 g and 36 g are the AHA limits for women and men; 50 g is the FDA Daily Value."
           onChange={(v) => set('dailySugarBudgetG', v)}
         />
-        <NumberSetting label="Added sugar already eaten today" unit="g" value={settings.sugarEatenTodayG} onChange={(v) => set('sugarEatenTodayG', v)} />
         <NumberSetting label="Daily calorie target" unit="kcal" value={settings.dailyCalories} step={50} onChange={(v) => set('dailyCalories', v)} />
       </div>
     </div>
@@ -396,7 +482,7 @@ function NumberSetting(props: { label: string; value: number; unit?: string; ste
   );
 }
 
-function Verdicts({ evaluation, settings }: { evaluation: Evaluation; settings: Settings }) {
+function Verdicts({ evaluation, settings, logged }: { evaluation: Evaluation; settings: Settings; logged: boolean }) {
   const { grain, sugar, calories, issues } = evaluation;
   const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
   const grainHeadline =
@@ -414,7 +500,7 @@ function Verdicts({ evaluation, settings }: { evaluation: Evaluation; settings: 
       ? sugar.reason
       : [
           sugar.remainingG !== null &&
-            (sugar.remainingG >= 0 ? `${round1(sugar.remainingG)} g left today.` : `${round1(-sugar.remainingG)} g over today's budget.`),
+            (sugar.remainingG >= 0 ? `${round1(sugar.remainingG)} g left today ${logged ? 'with this meal counted' : 'after this meal'}.` : `${round1(-sugar.remainingG)} g over today's budget.`),
           sugar.perMealFlag && 'More than 10 g in one meal.',
           sugar.basis === 'total_sugars' && 'Added sugars aren\u2019t listed, so total sugars are used, which overstates them.',
         ]
@@ -601,6 +687,20 @@ function EmptyResults({ reading, onManual }: { reading: boolean; onManual: () =>
       )}
     </div>
   );
+}
+
+const NOT_KEPT = 'This browser won\u2019t store it, so it lasts only until you close the page.';
+
+function valuesOf(facts: NutritionFacts): Partial<Record<NutrientField, string>> {
+  return Object.fromEntries(ROWS.map((r) => [r.field, numberText(facts[r.field])]));
+}
+
+/** Values still as the photo reader gave them that it wasn't sure of. Correcting one takes it off the list. */
+function unsureValues(read: ReadResponse | null, facts: NutritionFacts): string[] {
+  return ROWS.filter((r) => {
+    const parsed = read?.fields[r.field];
+    return parsed && trustOf(parsed.confidence) !== 'high' && facts[r.field] === parsed.value;
+  }).map((r) => `${r.label} ${facts[r.field]} ${r.unit}`);
 }
 
 function numberText(n: number | undefined): string {

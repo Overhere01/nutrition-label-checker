@@ -302,6 +302,88 @@ input[type='number'] {
   min-width: 2.2em;
 }
 
+/* Today's sugar and saved foods */
+.detail.bad-text {
+  color: var(--bad);
+}
+
+input[type='text'] {
+  font: inherit;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #c4ccd4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.column:focus {
+  outline: none;
+}
+
+.sugar-bar {
+  height: 10px;
+  margin: 10px 0 12px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--neutral-bg);
+}
+
+.sugar-bar span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+
+.sugar-bar .over {
+  background: var(--bad);
+}
+
+.food-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.food-list.scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
+
+.food-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 4px 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.food-list .link {
+  padding: 6px 0;
+}
+
+.food-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.food-name .help {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+}
+
+.confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+
 /* Verdicts */
 .verdicts {
   display: grid;

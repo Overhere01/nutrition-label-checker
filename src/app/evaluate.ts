@@ -16,7 +16,7 @@ export interface Settings {
   isGrainProduct: boolean;
   /** Daily added-sugar budget, grams. */
   dailySugarBudgetG: number;
-  /** Added sugar already eaten today, grams. */
+  /** Added sugar already eaten today, grams: from today's log (foods.ts), not a saved setting. */
   sugarEatenTodayG: number;
   /** Servings in this meal. */
   servingsEaten: number;
