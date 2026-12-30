@@ -124,7 +124,39 @@ export function readFields(ocrText: string): ParsedFields {
   // A bare "19g" after "Serving size" may belong to the next row; a "(37g)" after a measure is surer.
   const serving = fields.servingSizeGrams;
   if (!serving || !serving.raw.includes('(')) readServingSizeFallback(text, fields);
+  readDoubledServingUnit(fields);
   return fields;
+}
+
+/** One of these weighs far less than 100 g, unlike a cup or a container. */
+const SMALL_ITEM = /\b(?:bars?|cookies?|crackers?|slices?|biscuits?|chips|tbsp|tsp|sticks?)\b/i;
+
+/**
+ * A "g" is sometimes read twice, as "9g": "(35g)" becomes "(359g)". A real serving can also end in 9
+ * ("8 fl oz (249g)"), so this only acts when the size without the 9 still holds the label's fat, carbohydrate,
+ * protein and calories. A small item is then corrected; anything else keeps its value, marked to check.
+ */
+function readDoubledServingUnit(fields: ParsedFields): void {
+  const serving = fields.servingSizeGrams;
+  if (!serving || !/\d{2}9\s*g\b/i.test(serving.raw) || !Number.isInteger(serving.value) || serving.value % 10 !== 9) return;
+  const shorter = Math.floor(serving.value / 10);
+  const { totalFatG, totalCarbohydrateG, proteinG, calories } = fields;
+  if (!totalFatG || !totalCarbohydrateG || !proteinG || !calories) return;
+  const facts = {
+    servingSizeGrams: shorter,
+    totalFatG: totalFatG.value,
+    totalCarbohydrateG: totalCarbohydrateG.value,
+    proteinG: proteinG.value,
+    calories: calories.value,
+  };
+  if (checkNumbers(facts).some((i) => i.fields.includes('servingSizeGrams'))) return;
+  serving.confidence -= 0.2;
+  if (SMALL_ITEM.test(serving.raw)) {
+    serving.notes.push(`read "${serving.value}g" as ${shorter}g: the "g" was probably read twice`);
+    serving.value = shorter;
+  } else {
+    serving.notes.push(`may be ${shorter}g, with the "g" read twice`);
+  }
 }
 
 /** Nutrients named in "Not a significant source of ..." and the words that name them, most specific first. */

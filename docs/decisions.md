@@ -489,7 +489,16 @@ The tile fallback (a panel small in the frame) reads nine overlapping half-size 
 - "Added sugar already eaten today" is no longer a setting: it is the log's total plus "Other added sugar today".
   A meal just logged is left out of "already eaten" while its label is on screen, so it isn't counted twice.
 - Values marked check or low have to be confirmed or corrected before saving or logging, because a saved mistake
-  repeats. This can't catch a misread the reader was sure of (the sample granola bar's 35 g serving reads as
-  359 g at 95% in the browser version).
+  repeats. This can't catch a misread the reader was sure of.
 - A new photo clears the old values while it is read, so they can't be saved under the new food's name.
 - Changes start from what is stored, not what the page last showed, so two open tabs don't undo each other.
+
+## A serving size whose "g" is read twice (2026-12-30)
+
+- The browser version read the sample granola bar's "(35g)" as "(359g)" and showed 359 g as high (95%). The rule
+  for "g" read as "9" only covered a missing unit, "(359)".
+- A size of three or more digits ending in "9g" is now questioned when the size without the 9 still holds the
+  label's fat, carbohydrate, protein and calories. For a small item (bar, slice, cookie, tbsp, ...) the 9 is
+  dropped; anything else, such as a 249 g cup, keeps its value. Both are marked to check.
+- Old and new parser compared on all 5,753 cached readings: one changed, "1 Bar (459g)" to 45 g. None of the
+  readings behind the 227 real photos changed, so accuracy stays at 1,508 (Tesseract) and 2,139 (Vision) of 2,415.

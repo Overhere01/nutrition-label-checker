@@ -157,6 +157,33 @@ describe('parseNutritionFacts: messy OCR', () => {
     expect(f.value).toBe(3);
   });
 
+  describe('a serving size whose "g" was read twice, as "9g"', () => {
+    const label = (serving: string, rest = 'Calories 140\nTotal Fat 4.5g 6%\nTotal Carbohydrate 24g 9%\nProtein 2g') =>
+      parseNutritionFacts(`Serving size ${serving}\nAmount per serving\n${rest}`);
+
+    it('is corrected for a small item, and marked to check', () => {
+      const r = label('1 bar (359g)');
+      expect(r.facts.servingSizeGrams).toBe(35);
+      expect(r.fields.servingSizeGrams!.confidence).toBeLessThan(0.8);
+      expect(r.fields.servingSizeGrams!.notes.join()).toMatch(/read twice/);
+    });
+
+    it('is kept but marked to check when the food could weigh that much', () => {
+      const r = label('1 container (359g)');
+      expect(r.facts.servingSizeGrams).toBe(359);
+      expect(r.fields.servingSizeGrams!.confidence).toBeLessThan(0.8);
+    });
+
+    it('leaves real sizes ending in 9 alone', () => {
+      expect(label('1 bar (39g)').fields.servingSizeGrams).toMatchObject({ value: 39, confidence: 0.95 });
+      expect(label('1 bar (35g)').fields.servingSizeGrams).toMatchObject({ value: 35, confidence: 0.95 });
+      // 24 g can't hold 30 g of carbohydrate, and without the other values there is nothing to compare.
+      const yogurt = 'Calories 200\nTotal Fat 4g 5%\nTotal Carbohydrate 30g 11%\nProtein 10g';
+      expect(label('1 cup (249g)', yogurt).fields.servingSizeGrams).toMatchObject({ value: 249, confidence: 0.95 });
+      expect(label('1 bar (359g)', 'Calories 140').facts.servingSizeGrams).toBe(359);
+    });
+  });
+
   it('does not read the serving size after "servings per container" as the count', () => {
     const r = parseNutritionFacts('8 servings per container 2/3 cup (55g)\nServing size');
     expect(r.facts.servingsPerContainer).toBe(8);
