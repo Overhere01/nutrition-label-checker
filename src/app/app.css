@@ -229,6 +229,10 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.samples + .callout {
+  margin-top: 12px;
+}
+
 .summary {
   margin: 0;
   font-size: 14px;
