@@ -39,6 +39,10 @@ export function AllergenChoices({ chosen, onChange, weakReader = false }: { chos
           </label>
         ))}
       </div>
+      <p className="help">
+        Allergen list contains data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>, available under
+        the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">Open Database License</a>.
+      </p>
       <Findings />
     </div>
   );
