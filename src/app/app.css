@@ -393,6 +393,16 @@ input[type='text'] {
   font-weight: 400;
 }
 
+@media (pointer: coarse) {
+  .food-list li {
+    gap: 6px;
+  }
+  .food-list .link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .confirm {
   display: flex;
   align-items: flex-start;
