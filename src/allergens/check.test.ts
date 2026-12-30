@@ -127,6 +127,24 @@ describe('checkAllergens', () => {
   });
 });
 
+describe('shared-equipment statements', () => {
+  const levels = (...texts: string[]) => checkAllergens(lines(...texts), ALL).findings.map((f) => [f.key, f.level, f.precautionaryOnly]);
+
+  it('counts "on equipment that also processes" as may contain, not as an ingredient', () => {
+    // A real walnut bag, with the start of each line cut off.
+    expect(levels('INGREDIENTS: WALNUTS.', 'SSED ON EQUIPMENT THAT ALSO PROCESSES', 'ITS, OTHER TREE NUTS, MILK, SOY, WHEAT.')).toEqual([
+      ['tree_nuts', 'red', false], ['milk', 'amber', true], ['wheat', 'amber', true], ['soybeans', 'amber', true],
+    ]);
+    expect(levels('Ingredients: salt. Process in a facility that also process egg.')).toEqual([['eggs', 'amber', true]]);
+  });
+
+  it('keeps ingredients before it, and a Contains statement after it, plain', () => {
+    expect(levels('Ingredients: milk, salt made on equipment that processes peanuts CONTAINS: WHEAT')).toEqual([
+      ['milk', 'red', false], ['wheat', 'red', false], ['peanuts', 'amber', true],
+    ]);
+  });
+});
+
 describe('allergen words the reader got one letter wrong', () => {
   it('asks to check an allergen named only by a near-misspelling, next to a plain one', () => {
     // As Apple Vision read a real bottle, with full confidence.

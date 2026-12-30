@@ -61,7 +61,7 @@ the device), then photograph the ingredient list. The app checks the list, from 
 names ("whey" means milk), using the dictionary and matcher of the Food Allergen Scanner project.
 
 - **Red, "Contains":** a plain match in the ingredients or a Contains line.
-- **Amber, "Check carefully":** only in a "may contain" or facility statement, or a term that may
+- **Amber, "Check carefully":** only in a "may contain", shared-equipment or facility statement, or a term that may
   not count (a likely misread such as "suybean", a highly refined oil, "dairy-free"), or part of the list was hard
   to read or touches the photo's edge.
 - **Gray:** none of your allergens in the text read. It never says "safe". In the browser version

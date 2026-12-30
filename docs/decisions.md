@@ -523,3 +523,14 @@ Milk" and nothing about soy. The matcher only undoes a few fixed confusions (rn/
   allergen is gray on any of the 55.
 - 2,027 typed lists held out (test half): 5 warnings, each a misspelled allergen, none an everyday word.
 - Limits: words under five letters (milk, eggs, soy, fish) and words with two wrong letters are still missed.
+
+## "On equipment that also processes..." is a may-contain statement (2026-12-30)
+
+A walnut bag "processed on equipment that also processes ... milk, soy, wheat" showed "Contains milk". The matcher
+knows "on shared equipment" but not this wording, so `check.ts` puts the known phrase in front of it ("equipment"
+or "facility" + "that/which (also) processes, makes, handles..."); `matcher.ts` stays the same as matcher.py.
+
+- Every changed result was read: 7 on 2 of the 55 photos and 19 in the 4,051 typed lists, all named in such a
+  statement, none an ingredient.
+- A "Contains" after the statement stays plain even when the period between them wasn't read.
+- These allergens now read "May contain milk" on the page instead of "Milk, check carefully".

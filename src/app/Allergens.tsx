@@ -170,14 +170,14 @@ export function AllergenResultCard({
         <ul className="findings">
           {result.findings.map((f) => (
             <li key={f.key}>
-              <strong className={f.level === 'red' ? 'bad-text' : 'warn-text'}>{f.level === 'red' ? f.name : `${f.name}, check carefully`}:</strong>{' '}
+              <strong className={f.level === 'red' ? 'bad-text' : 'warn-text'}>{f.level === 'red' ? f.name : f.precautionaryOnly ? `May contain ${f.name.toLowerCase()}` : `${f.name}, check carefully`}:</strong>{' '}
               {f.terms.map((t) => `\u201c${t}\u201d`).join(', ')}
               {f.misreadOf.length > 0
                 ? ` (may be ${f.misreadOf.map((w) => `\u201c${w}\u201d`).join(' or ')} misread: check the label)`
                 : f.onlyOutside
                   ? ' (found outside the ingredient list: a claim, a badge, or list text read out of order)'
                   : f.precautionaryOnly
-                    ? ' (in a \u201cmay contain\u201d or facility statement)'
+                    ? ' (in a \u201cmay contain\u201d, shared-equipment or facility statement)'
                     : f.level === 'amber'
                       ? ' (may be a misread, a refined oil, or a claim such as \u201cdairy-free\u201d or \u201cfree from\u201d)'
                       : null}

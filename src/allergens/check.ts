@@ -131,18 +131,27 @@ export function joinLines(lines: string[]): string {
   return text;
 }
 
+/**
+ * Shared-equipment wordings the matcher doesn't know as "may contain" ("processed on equipment that also processes milk").
+ * They get one it does know put in front, since matcher.ts must keep giving matcher.py's answers.
+ * A "Contains" after it starts a new sentence, in case the period wasn't read, so its allergens stay plain.
+ */
+const SHARED = /\b(equipment|facility|facilities)\s+(that|which)\s+(also\s+)?(process|make|handle|produce|use|package|manufacture)/gi;
+const markShared = (text: string) =>
+  text.replace(SHARED, 'on shared equipment $&').replace(/(on shared equipment [^.;]*?)(\bcontains\b)/gi, '$1. $2');
+
 const unique = <T>(xs: T[]) => [...new Set(xs)];
 
 /** Checks the ingredient list read from a photo for the chosen allergens. */
 export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[]): AllergenResult {
   const statement = ingredientStatement(read.map((l) => l.text));
-  const result = getMatcher().match(joinLines(statement.lines));
+  const result = getMatcher().match(markShared(joinLines(statement.lines)));
   const flagged = new Set(result.amber.filter(([, f]) => f.length).map(([t]) => t));
 
   // The rest of the photo's text, checked too, so nothing read is dropped silently (see Finding.outsideTerms).
   const inStatement = new Set(statement.indices);
   const rest = read.filter((_, i) => !inStatement.has(i)).map((l) => l.text);
-  const outside = rest.length ? getMatcher().match(joinLines(rest)) : null;
+  const outside = rest.length ? getMatcher().match(markShared(joinLines(rest))) : null;
 
   const findings: Finding[] = [];
   for (const { key, name } of ALLERGENS) {
