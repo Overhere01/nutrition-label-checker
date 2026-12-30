@@ -347,7 +347,6 @@ function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string 
           ref={input}
           type="file"
           accept="image/*"
-          capture="environment"
           hidden
           onChange={(e) => {
             pick(e.target.files);
