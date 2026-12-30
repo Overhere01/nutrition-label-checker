@@ -174,6 +174,11 @@ export class Matcher {
     for (const key of this.index.keys()) for (const w of key.split(' ')) this.vocabulary.add(w);
   }
 
+  /** Whether a normalized word is part of any dictionary term. */
+  knows(word: string): boolean {
+    return this.vocabulary.has(word);
+  }
+
   /** The single dictionary word a scanner-garbled token most likely stands for, else null. */
   ocrFix(w: string): string | null {
     if (this.vocabulary.has(w) || w.length < OCR_MIN_LEN) return null;

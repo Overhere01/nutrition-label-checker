@@ -62,7 +62,7 @@ names ("whey" means milk), using the dictionary and matcher of the Food Allergen
 
 - **Red, "Contains":** a plain match in the ingredients or a Contains line.
 - **Amber, "Check carefully":** only in a "may contain" or facility statement, or a term that may
-  not count (a likely misread, a highly refined oil, "dairy-free"), or part of the list was hard
+  not count (a likely misread such as "suybean", a highly refined oil, "dairy-free"), or part of the list was hard
   to read or touches the photo's edge.
 - **Gray:** none of your allergens in the text read. It never says "safe". In the browser version
   this is amber, with a warning that its reader misses words.

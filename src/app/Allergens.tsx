@@ -64,7 +64,7 @@ function Findings() {
       </p>
       <ul>
         <li>
-          <strong>Mac version (Apple Vision):</strong> found 160 of the 173 allergens (92%).
+          <strong>Mac version (Apple Vision):</strong> found 158 of the 173 allergens (91%).
         </li>
         <li>
           <strong>Browser version (Tesseract):</strong> found 133 of the 173 (77%), about 3 in 4. It reads the whole
@@ -77,7 +77,7 @@ function Findings() {
         </li>
         <li>
           The browser version rarely says &ldquo;none found&rdquo; even when an allergen is absent (6 of 322 checks,
-          against 82 for the Mac version), so it can point out allergens but can&rsquo;t rule them out.
+          against 89 for the Mac version), so it can point out allergens but can&rsquo;t rule them out.
         </li>
         <li>
           Why the browser version still misses allergens (40 misses): on 9 photos it couldn&rsquo;t read the list at
@@ -87,7 +87,7 @@ function Findings() {
         </li>
         <li>
           False alarms: an allergen reported that the typed list doesn&rsquo;t have, in 31 of 322 checks in the browser
-          version and 36 in the Mac version. Often it is really there (a &ldquo;may contain&rdquo; line the typed list
+          version and 35 in the Mac version. Often it is really there (a &ldquo;may contain&rdquo; line the typed list
           left out); sometimes it is a &ldquo;free from&rdquo; statement or a misread.
         </li>
         <li>Sideways ingredient photos are not turned yet: hold the phone so the text is upright.</li>
@@ -172,13 +172,15 @@ export function AllergenResultCard({
             <li key={f.key}>
               <strong className={f.level === 'red' ? 'bad-text' : 'warn-text'}>{f.level === 'red' ? f.name : `${f.name}, check carefully`}:</strong>{' '}
               {f.terms.map((t) => `\u201c${t}\u201d`).join(', ')}
-              {f.onlyOutside
-                ? ' (found outside the ingredient list: a claim, a badge, or list text read out of order)'
-                : f.precautionaryOnly
-                  ? ' (in a \u201cmay contain\u201d or facility statement)'
-                  : f.level === 'amber'
-                    ? ' (may be a misread, a refined oil, or a claim such as \u201cdairy-free\u201d or \u201cfree from\u201d)'
-                    : null}
+              {f.misreadOf.length > 0
+                ? ` (may be ${f.misreadOf.map((w) => `\u201c${w}\u201d`).join(' or ')} misread: check the label)`
+                : f.onlyOutside
+                  ? ' (found outside the ingredient list: a claim, a badge, or list text read out of order)'
+                  : f.precautionaryOnly
+                    ? ' (in a \u201cmay contain\u201d or facility statement)'
+                    : f.level === 'amber'
+                      ? ' (may be a misread, a refined oil, or a claim such as \u201cdairy-free\u201d or \u201cfree from\u201d)'
+                      : null}
               {f.notes.map((n) => (
                 <span key={n} className="help">
                   {n}

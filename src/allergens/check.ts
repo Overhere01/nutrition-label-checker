@@ -6,6 +6,7 @@
 import dictionary from './allergen_synonyms.json';
 import { ALLERGENS, type AllergenKey } from './allergens';
 import { Matcher, tokens, type Dictionary } from './matcher';
+import { likelyAllergenWords } from './misreads';
 
 /** One line of text read from the photo (Vision), with its lowest confidence and bounds (0..1, origin top-left). */
 export interface TextLine {
@@ -45,6 +46,8 @@ export interface Finding {
   outsideTerms: string[];
   /** Found only outside the ingredient list, so it is amber. */
   onlyOutside: boolean;
+  /** Set when no dictionary term was found, only words one letter from these ("suybean" → "soybean"), so it is amber. */
+  misreadOf: string[];
   notes: string[];
 }
 
@@ -159,9 +162,11 @@ export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[])
       precautionaryOnly: contains.length === 0 && mayContain.length > 0,
       outsideTerms,
       onlyOutside: terms.length === 0,
+      misreadOf: [],
       notes,
     });
   }
+  findings.push(...misreadFindings(read, chosen.filter((key) => !findings.some((f) => f.key === key))));
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1));
 
   // Reading problems count only in the part that was checked.
@@ -188,6 +193,21 @@ export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[])
   return { state, findings, warnings, foundHeading: statement.foundHeading, checked: statement.indices };
 }
 
+/** Allergens named only by a word the reader probably got one letter wrong, anywhere in the text read. */
+function misreadFindings(read: TextLine[], keys: readonly AllergenKey[]): Finding[] {
+  const words = unique(tokens(joinLines(read.map((l) => l.text)))).filter((w) => !getMatcher().knows(w));
+  const likely = words.flatMap((read) => likelyAllergenWords(read).map((match) => ({ read, ...match })));
+  return ALLERGENS.filter(({ key }) => keys.includes(key)).flatMap(({ key, name }) => {
+    const found = likely.filter((l) => l.key === key);
+    if (!found.length) return [];
+    const terms = found.map((l) => l.read);
+    return [{
+      key, name, terms, amberTerms: terms, level: 'amber' as const, precautionaryOnly: false, outsideTerms: [], onlyOutside: false,
+      misreadOf: unique(found.map((l) => l.word)), notes: [],
+    }];
+  });
+}
+
 /** A reading of part of the photo (browser version): its lines are relative to that part. */
 export interface PartReading {
   label: string;
@@ -207,8 +227,11 @@ export function checkReadings(whole: TextLine[], parts: readonly PartReading[], 
   const all = [main.findings, ...parts.map((p) => checkAllergens(p.lines, chosen).findings)];
   const findings: Finding[] = [];
   for (const { key } of ALLERGENS) {
-    const found = all.flatMap((fs) => fs.filter((f) => f.key === key));
-    if (!found.length) continue;
+    const every = all.flatMap((fs) => fs.filter((f) => f.key === key));
+    if (!every.length) continue;
+    // A probable misreading only counts when no reading has the allergen's real name.
+    const named = every.filter((f) => !f.misreadOf.length);
+    const found = named.length ? named : every;
     const red = new Set(found.flatMap((f) => f.terms.filter((t) => !f.amberTerms.includes(t))));
     const terms = unique(found.flatMap((f) => f.terms));
     findings.push({
@@ -220,6 +243,7 @@ export function checkReadings(whole: TextLine[], parts: readonly PartReading[], 
       precautionaryOnly: found.every((f) => f.precautionaryOnly),
       outsideTerms: unique(found.flatMap((f) => f.outsideTerms)),
       onlyOutside: found.every((f) => f.onlyOutside),
+      misreadOf: unique(found.flatMap((f) => f.misreadOf)),
       notes: unique(found.flatMap((f) => f.notes)),
     });
   }

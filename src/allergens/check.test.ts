@@ -127,6 +127,32 @@ describe('checkAllergens', () => {
   });
 });
 
+describe('allergen words the reader got one letter wrong', () => {
+  it('asks to check an allergen named only by a near-misspelling, next to a plain one', () => {
+    // As Apple Vision read a real bottle, with full confidence.
+    const r = checkAllergens(lines('INGREDIENTS: WATER, SUGAR, VEGETABLE OIL (HIGH OLEN)', 'SUYBEAN AND/OR HIGH OLEIC CANOLA. CONTAINS- A MILK DERIVATIVE.'), ALL);
+    expect(r.findings.map((f) => [f.key, f.level, f.misreadOf])).toEqual([['milk', 'red', []], ['soybeans', 'amber', ['soybean']]]);
+  });
+
+  it('never calls it plain or "none found"', () => {
+    const r = checkAllergens(lines('Ingredients: sugar, almonos, salt'), ['tree_nuts']);
+    expect(r).toMatchObject({ state: 'check', findings: [{ level: 'amber', terms: ['almonos'], amberTerms: ['almonos'] }] });
+  });
+
+  it('names every allergen the word could be', () => {
+    expect(checkAllergens(lines('Ingredients: almon'), ALL).findings.map((f) => f.key).sort()).toEqual(['fish', 'tree_nuts']);
+  });
+
+  it('leaves everyday words alone, and allergens already found', () => {
+    expect(checkAllergens(lines('Ingredients: millet, peach, grill flavor, batter, lactase, glucono delta lactone', 'Store in a cool, dry place. % Daily Value. Creamy.'), ALL).findings).toEqual([]);
+    expect(checkAllergens(lines('Ingredients: soybeans, suybean'), ['soybeans']).findings[0]).toMatchObject({ level: 'red', terms: ['soybeans'], misreadOf: [] });
+  });
+
+  it('only counts for the chosen allergens', () => {
+    expect(checkAllergens(lines('Ingredients: suybean'), ['milk']).state).toBe('none-found');
+  });
+});
+
 describe('ingredientStatement', () => {
   it('starts at the word Ingredients', () => {
     expect(ingredientStatement(['Net wt 12oz INGREDIENTS: corn', 'salt'])).toEqual({
@@ -161,6 +187,12 @@ describe('checkReadings', () => {
     expect(checkAllergens(part, ['milk']).state).toBe('none-found');
     expect(checkReadings(whole, [{ label: 'Left half', lines: part }], ['milk']).state).toBe('check');
     expect(checkReadings([line('Net wt 3 oz', 0.5)], [{ label: 'Left half', lines: part }], ['milk']).state).toBe('no-list');
+  });
+
+  it('drops a probable misreading when another reading has the real name', () => {
+    const r = checkReadings([line('INGREDIENTS: SUYBEAN', 0.2)], [{ label: 'Left half', lines: [line('SOYBEAN', 0.2)] }], ['soybeans']);
+    expect(r.findings).toMatchObject([{ level: 'red', terms: ['soybean'], misreadOf: [] }]);
+    expect(checkReadings([line('INGREDIENTS: WATER', 0.2)], [{ label: 'Left half', lines: [line('SUYBEAN', 0.2)] }], ['soybeans']).state).toBe('check');
   });
 
   it('keeps a term red when any reading has it plainly', () => {

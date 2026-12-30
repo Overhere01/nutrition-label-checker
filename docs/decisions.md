@@ -502,3 +502,24 @@ The tile fallback (a panel small in the frame) reads nine overlapping half-size 
   dropped; anything else, such as a 249 g cup, keeps its value. Both are marked to check.
 - Old and new parser compared on all 5,753 cached readings: one changed, "1 Bar (459g)" to 45 g. None of the
   readings behind the 227 real photos changed, so accuracy stays at 1,508 (Tesseract) and 2,139 (Vision) of 2,415.
+
+## Allergen words read one letter wrong (2026-12-30)
+
+On a real creamer bottle Apple Vision read "SOYBEAN" as "SUYBEAN" at full confidence, so the app said "Contains
+Milk" and nothing about soy. The matcher only undoes a few fixed confusions (rn/m, 0/o, ...).
+
+- Words one letter from a common allergen word now show that allergen as amber: "suybean" (may be "soybean"
+  misread: check the label). Never red, and only when no reading names the allergen properly.
+- It sits in `check.ts` and `misreads.ts`, not `matcher.ts`, which must keep giving matcher.py's answers
+  (`parity.ts`: 4,111 of 4,111 still match).
+- A short word list, not the whole dictionary: rare terms are one letter from everyday words (plaice/place,
+  dairy/daily, krill/grill, perch/peach). The exceptions came from the dev half of the allergen project's typed
+  lists and the system word list.
+- 55 ingredient photos: Vision 160 -> 161 of 173, reported-but-not-listed 36 -> 37 (that one is really on the
+  package: "ALMONOS" for "ALMONDS"). Tesseract is unchanged at 133 and 31.
+- The same photos through the Mac app itself, whose browser shrinks them first (Vision reads slightly
+  differently): 156 -> 158 of 173, reported-but-not-listed 34 -> 35 of 322, gray when absent 89 of 322. The page
+  quotes these. Before, someone allergic only to soy saw gray "none found" for the creamer; now no listed
+  allergen is gray on any of the 55.
+- 2,027 typed lists held out (test half): 5 warnings, each a misspelled allergen, none an everyday word.
+- Limits: words under five letters (milk, eggs, soy, fish) and words with two wrong letters are still missed.
