@@ -294,6 +294,21 @@ export function App() {
 function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string | null; reading: boolean; disabled: boolean; onFile: (f: Blob) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [sampleFailed, setSampleFailed] = useState(false);
+  useEffect(() => setSampleFailed(false), [photoUrl]); // any new photo, pasted ones included
+  const openSample = async (id: string) => {
+    setSampleFailed(false);
+    let sample: Blob;
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}samples/${id}.png`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      sample = await response.blob();
+    } catch {
+      setSampleFailed(true);
+      return;
+    }
+    onFile(sample);
+  };
   const pick = (files: FileList | null) => {
     const f = files?.[0];
     if (f) onFile(f);
@@ -348,12 +363,17 @@ function PhotoInput({ photoUrl, reading, disabled, onFile }: { photoUrl: string 
             type="button"
             className="link"
             disabled={reading || disabled}
-            onClick={async () => onFile(await (await fetch(`${import.meta.env.BASE_URL}samples/${s.id}.png`)).blob())}
+            onClick={() => void openSample(s.id)}
           >
             {s.label}
           </button>
         ))}
       </div>
+      {sampleFailed && (
+        <p className="callout" role="alert">
+          That sample couldn’t be loaded. Each sample needs a connection the first time you open it.
+        </p>
+      )}
     </div>
   );
 }
