@@ -583,6 +583,7 @@ input[type='text'] {
   }
   .values input {
     width: 4.2em;
+    appearance: textfield; /* Firefox's arrows would cover the digits */
   }
   .values .unit {
     min-width: 0;
