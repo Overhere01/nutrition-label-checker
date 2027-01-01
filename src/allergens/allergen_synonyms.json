@@ -8230,7 +8230,11 @@
    "allergen": "tree_nuts",
    "source": "hand-curated: food or protein not named after its allergen",
    "off_id": null,
-   "flags": []
+   "flags": [],
+   "also": [
+    "milk",
+    "eggs"
+   ]
   },
   {
    "term": "fresh walnut",
@@ -8699,6 +8703,13 @@
    "flags": []
   },
   {
+   "term": "plant-based frangipane",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: egg- and milk-free claim on frangipane",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "powdered almonds",
    "allergen": "tree_nuts",
    "source": "OFF ingredients.txt",
@@ -8874,6 +8885,13 @@
    "allergen": "tree_nuts",
    "source": "OFF allergens.txt",
    "off_id": "en:nuts",
+   "flags": []
+  },
+  {
+   "term": "vegan frangipane",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: egg- and milk-free claim on frangipane",
+   "off_id": null,
    "flags": []
   },
   {

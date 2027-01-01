@@ -31,7 +31,7 @@ describe('checkAllergens', () => {
     ['red', {
       milk: ['lactalbumin', 'lactoglobulin', 'lactoferrin'], eggs: ['mayonnaise', 'ovalbumin', 'ovomucoid',
       'livetin', 'vitellin'], fish: ['bonito', 'isinglass'], crustacean_shellfish: ['langoustine',
-      'crawfish'], tree_nuts: ['marzipan', 'gianduja', 'frangipane', 'pignoli'], peanuts: ['arachis', 'monkey nuts',
+      'crawfish'], tree_nuts: ['marzipan', 'gianduja', 'pignoli'], peanuts: ['arachis', 'monkey nuts',
       'goobers'], wheat: ['farina', 'farro'], soybeans: ['natto'], sesame: ['benne', 'gingelly', 'tahina'] }],
     ['amber', {
       milk: ['curds'], eggs: ['mayo', 'vegan mayonnaise', 'eggless mayonnaise'], fish: ['worcestershire sauce',
@@ -46,6 +46,8 @@ describe('checkAllergens', () => {
   it.each([
     ['custard', ['milk', 'eggs'], 'amber'], ['eggnog', ['milk', 'eggs'], 'red'],
     ['nougat', ['eggs', 'tree_nuts'], 'amber'], ['pesto', ['milk', 'tree_nuts'], 'amber'],
+    ['frangipane', ['milk', 'eggs', 'tree_nuts'], 'red'], ['vegan frangipane', ['tree_nuts'], 'red'],
+    ['plant based frangipane', ['tree_nuts'], 'red'],
   ] as const)('warns about every allergen in %s, whichever one was chosen', (food, keys, level) => {
     const text = lines(`Ingredients: sugar, ${food}, salt.`);
     expect(checkAllergens(text, ALL).findings.map((f) => [f.key, f.level, f.terms])).toEqual(keys.map((key) => [key, level, [food]]));
