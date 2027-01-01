@@ -10,12 +10,44 @@ list for the allergens you choose (see [Allergens](#allergens)), most reliably i
 read on your device and never uploaded. That version uses Tesseract in the browser, which misses
 more values than the Mac version below, so check every value marked *check* or *low*.
 
+## In plain terms
+
+A nutrition label gives you a dozen or so numbers and leaves you to work out what they mean. This app is like a
+friend who reads the label with you: you take a photo, and it does the reading and the arithmetic.
+
+1. **It reads the photo.** The app finds the words and numbers on the label and works out which number belongs to
+   which line, such as 20 g to carbohydrate and 3 g to fiber. If the photo is blurry, it sharpens it, reads it
+   several times and compares the readings.
+2. **It tells you how sure it is.** Each number is marked *high*, *check* or *low*. The app also looks for numbers
+   that can't be right together, such as more fiber than total carbohydrate, which usually means a digit was
+   misread. You can correct any number, and the results update.
+3. **It compares the numbers with simple rules:**
+   - **Is this a good whole-grain choice?** For foods like bread and cereal, it looks for at least 1 g of fiber for
+     every 10 g of carbohydrate. Bread with 20 g of carbohydrate and 3 g of fiber passes; one with 13 g and 1 g
+     doesn't. You tell the app whether the food is a grain product.
+   - **How much of today's sugar is this?** It compares the added sugar with a daily limit you can change (25 g to
+     start with) and counts what you've already logged today.
+   - **How much of today's calories is this?** It shows the share of your daily target (2,000 to start with).
+   - **How much protein do you get for the calories?** This one is for information, not a pass or fail.
+
+It can also look through a photo of the ingredient list for allergens you choose, including their less obvious names:
+whey, for example, is milk. It can miss some, so it never tells you a food is safe, and you should always read the
+label yourself.
+
+The checks are fixed rules, not an AI's opinion, so the same numbers and settings always give the same result. Your
+photos aren't sent to an online service: they're read in your browser or, if you run the app yourself, on your own
+computer. The rules are rough guides to a food, not a verdict on your diet or medical advice.
+
 ## Run the app
 
 ```bash
 npm install
 npm run app       # builds, then serves http://localhost:5173
 ```
+
+Drop, paste or choose a label photo. It's read on this computer with Apple Vision (macOS with
+the Xcode command line tools; Tesseract elsewhere, which is much weaker on real photos). Check
+any value marked *check* or *low* against the label, fix it in the table, and the verdicts update.
 
 It's a PWA: in Chrome or Edge use **Install app** (or the install icon in the address bar); in
 Safari use File → Add to Dock. Once opened, it works without the server for typed-in values;
@@ -48,10 +80,6 @@ just run `npm run app:phone` on the Mac whenever you want to use the phone.
   `.local` names and home-network addresses, so it can't vouch for real websites. To remove it
   from the phone: Settings → General → VPN & Device Management → the profile → Remove.
 - If macOS asks whether node may accept incoming connections, choose Allow.
-
- It's read on this computer with Apple Vision (macOS with
-the Xcode command line tools; Tesseract elsewhere, which is much weaker on real photos). Check
-any value marked *check* or *low* against the label, fix it in the table, and the verdicts update.
 
 ## Allergens
 
