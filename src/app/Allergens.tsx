@@ -178,7 +178,7 @@ export function AllergenResultCard({
                   ? ' (found outside the ingredient list: a claim, a badge, or list text read out of order)'
                   : f.precautionaryOnly
                     ? ' (in a \u201cmay contain\u201d, shared-equipment or facility statement)'
-                    : f.level === 'amber'
+                    : f.level === 'amber' && f.unexplained
                       ? ' (may be a misread, a refined oil, or a claim such as \u201cdairy-free\u201d or \u201cfree from\u201d)'
                       : null}
               {f.notes.map((n) => (

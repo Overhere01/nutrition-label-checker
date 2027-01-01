@@ -49,6 +49,8 @@ export interface Finding {
   /** Set when no dictionary term was found, only words one letter from these ("suybean" → "soybean"), so it is amber. */
   misreadOf: string[];
   notes: string[];
+  /** Some term is amber for a reason no note explains (a misread, a refined oil, a claim). */
+  unexplained: boolean;
 }
 
 export type ReadingWarning = { kind: 'no-text' } | { kind: 'low-confidence'; lines: number } | { kind: 'cut-off' };
@@ -70,7 +72,7 @@ export interface AllergenResult {
   checked: number[];
 }
 
-/** Notes for dictionary flags that need more than "check carefully" to make sense. */
+/** Notes for dictionary flags that need more than "check carefully" to make sense. "{term}" is the word as read. */
 const FLAG_NOTES: Record<string, string> = {
   coconut_tree_nut_review:
     'The label lists coconut as a tree nut. The FDA stopped counting coconut as a tree nut in 2025, so many people ' +
@@ -78,6 +80,8 @@ const FLAG_NOTES: Record<string, string> = {
   negated_claim_review:
     'The label names it in a \u201cdoes not contain\u201d or \u201cfree from\u201d statement. That\u2019s the maker\u2019s claim, ' +
     'so check it, and check the ingredients for it too.',
+  usually_contains: '\u201c{term}\u201d is usually made with this allergen, but not always.',
+  ambiguous_albumin_source: '\u201c{term}\u201d usually comes from eggs, but it can also come from milk or blood.',
 };
 
 let matcher: Matcher | null = null;
@@ -162,7 +166,7 @@ export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[])
     if (!contains.length && !mayContain.length && !outsideTerms.length) continue;
     const red = new Set(contains.filter((t) => !flagged.has(t)));
     const terms = unique([...contains, ...mayContain]);
-    const notes = unique(result.amber.filter(([t]) => terms.includes(t)).flatMap(([, f]) => f).flatMap((f) => FLAG_NOTES[f] ?? []));
+    const reasons = result.amber.filter(([t]) => terms.includes(t)).flatMap(([t, flags]) => flags.map((f) => FLAG_NOTES[f]?.replace('{term}', t)));
     findings.push({
       key, name,
       terms: terms.length ? terms : outsideTerms,
@@ -172,7 +176,8 @@ export function checkAllergens(read: TextLine[], chosen: readonly AllergenKey[])
       outsideTerms,
       onlyOutside: terms.length === 0,
       misreadOf: [],
-      notes,
+      notes: unique(reasons.filter((n) => n !== undefined)),
+      unexplained: reasons.includes(undefined),
     });
   }
   findings.push(...misreadFindings(read, chosen.filter((key) => !findings.some((f) => f.key === key))));
@@ -212,7 +217,7 @@ function misreadFindings(read: TextLine[], keys: readonly AllergenKey[]): Findin
     const terms = found.map((l) => l.read);
     return [{
       key, name, terms, amberTerms: terms, level: 'amber' as const, precautionaryOnly: false, outsideTerms: [], onlyOutside: false,
-      misreadOf: unique(found.map((l) => l.word)), notes: [],
+      misreadOf: unique(found.map((l) => l.word)), notes: [], unexplained: false,
     }];
   });
 }
@@ -277,6 +282,7 @@ export function checkReadings(whole: TextLine[], parts: readonly PartReading[], 
       onlyOutside: found.every((f) => f.onlyOutside),
       misreadOf: unique(found.flatMap((f) => f.misreadOf)),
       notes: unique(found.flatMap((f) => f.notes)),
+      unexplained: found.some((f) => f.unexplained),
     });
   }
   findings.sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1));
