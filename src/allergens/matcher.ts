@@ -14,6 +14,8 @@
 export interface DictionaryRow {
   term: string;
   allergen?: string;
+  /** More allergens the food is made with (custard: milk, and also eggs). */
+  also?: string[];
   flags?: string[];
 }
 export interface Dictionary {
@@ -133,7 +135,8 @@ function bracketDepth(s: string): number {
 }
 
 interface Entry {
-  allergen: string | null;
+  /** Empty for an override. */
+  allergens: string[];
   flags: string[];
   exact: boolean;
 }
@@ -147,11 +150,11 @@ export class Matcher {
 
   constructor(dictionary: Dictionary) {
     let maxLength = 1;
-    const put = (seq: string[], allergen: string | null, flags: string[], exact: boolean, gaps: boolean[]) => {
+    const put = (seq: string[], allergens: string[], flags: string[], exact: boolean, gaps: boolean[]) => {
       if (!seq.length) return;
       const key = seq.join(' ');
       const current = this.index.get(key);
-      if (!current || (exact && !current.exact)) this.index.set(key, { allergen, flags, exact });
+      if (!current || (exact && !current.exact)) this.index.set(key, { allergens, flags, exact });
       const before = this.gapsAllowed.get(key) ?? gaps;
       this.gapsAllowed.set(key, gaps.map((g, k) => before[k]! || g));
       maxLength = Math.max(maxLength, seq.length);
@@ -160,13 +163,13 @@ export class Matcher {
     for (const [isTerm, rows] of [[true, dictionary.terms], [false, dictionary.overrides]] as const) {
       for (const row of rows) {
         const { tokens: t, gaps } = tokenSpans(normalize(row.term));
-        const allergen = isTerm ? (row.allergen ?? null) : null;
+        const allergens = isTerm && row.allergen ? [row.allergen, ...(row.also ?? [])] : [];
         const flags = row.flags ?? [];
-        put(t, allergen, flags, true, gaps);
+        put(t, allergens, flags, true, gaps);
         const last = t[t.length - 1];
         if (last && last.length > 3) {
           // naive plural/singular variant
-          put([...t.slice(0, -1), last.endsWith('s') ? last.slice(0, -1) : `${last}s`], allergen, flags, false, gaps);
+          put([...t.slice(0, -1), last.endsWith('s') ? last.slice(0, -1) : `${last}s`], allergens, flags, false, gaps);
         }
       }
     }
@@ -193,7 +196,7 @@ export class Matcher {
   }
 
   /** Greedy longest-phrase match over the tokens of normalized text. Reports each match with the text as read. */
-  private scan(s: string): { term: string; allergen: string | null; flags: string[]; negated: boolean }[] {
+  private scan(s: string): { term: string; allergens: string[]; flags: string[]; negated: boolean }[] {
     const { tokens: tk, starts, gaps } = tokenSpans(s);
     const negated = negatedSpans(s);
     const fixed = tk.map((w) => this.ocrFix(w));
@@ -211,7 +214,7 @@ export class Matcher {
         let flags = entry.flags;
         if (fixed.slice(i, i + L).some((f) => f !== null)) flags = [...new Set([...flags, 'ocr_variant'])].sort();
         const at = starts[i]!;
-        hits.push({ term: tk.slice(i, i + L).join(' '), allergen: entry.allergen, flags, negated: negated.some(([a, b]) => a <= at && at < b) });
+        hits.push({ term: tk.slice(i, i + L).join(' '), allergens: entry.allergens, flags, negated: negated.some(([a, b]) => a <= at && at < b) });
         i += L;
         matched = true;
         break;
@@ -223,7 +226,7 @@ export class Matcher {
 
   match(text: string): MatchResult {
     const out: MatchResult = { contains: {}, may_contain: {}, amber: [] };
-    const found: { kind: 'contains' | 'may_contain'; term: string; allergen: string; flags: string[]; negated: boolean }[] = [];
+    const found: { kind: 'contains' | 'may_contain'; term: string; allergens: string[]; flags: string[]; negated: boolean }[] = [];
     // Split into sentences; anything from a precautionary cue to the end of its sentence is "may contain".
     for (const sentence of split(normalize(text), SENTENCE_SPLIT)) {
       let cue: number | null = null;
@@ -236,15 +239,15 @@ export class Matcher {
       const parts: [string, keyof Pick<MatchResult, 'contains' | 'may_contain'>][] =
         cue === null ? [[sentence, 'contains']] : [[sentence.slice(0, cue), 'contains'], [sentence.slice(cue), 'may_contain']];
       for (const [segment, kind] of parts) {
-        for (const hit of this.scan(normalize(segment))) if (hit.allergen !== null) found.push({ kind, ...hit, allergen: hit.allergen });
+        for (const hit of this.scan(normalize(segment))) if (hit.allergens.length) found.push({ kind, ...hit });
       }
     }
     // Red or amber is decided by term text, so a negated term whose text also appears as a plain ingredient
     // ("Milk, sugar. Free from peanuts and milk.") keeps no claim flag: that allergen is red.
     const plain = new Set(found.filter((h) => !h.flags.length && !h.negated).map((h) => h.term));
-    for (const { kind, term, allergen, negated, flags: own } of found) {
+    for (const { kind, term, allergens, negated, flags: own } of found) {
       let flags = own;
-      (out[kind][allergen] ??= []).push(term);
+      for (const allergen of allergens) (out[kind][allergen] ??= []).push(term);
       if (negated && !plain.has(term)) flags = [...new Set([...flags, 'negated_claim_review'])].sort();
       if (flags.length) out.amber.push([term, flags]);
     }

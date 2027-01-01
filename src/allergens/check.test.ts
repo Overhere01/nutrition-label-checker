@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ALLERGENS } from './allergens';
 import { checkAllergens, checkReadings, ingredientStatement, joinLines, type TextLine } from './check';
 
 /** Lines well inside the photo, read with good confidence. */
@@ -11,6 +12,53 @@ describe('checkAllergens', () => {
     const r = checkAllergens(lines('INGREDIENTS: SUGAR, WHEY, SALT.'), ['milk']);
     expect(r.state).toBe('contains');
     expect(r.findings).toMatchObject([{ key: 'milk', terms: ['whey'], level: 'red' }]);
+  });
+
+  // "Includes albumin, egg yolk" on the page is a promise: each example must be found on its own.
+  it.each(ALLERGENS.flatMap(({ key, examples }) =>
+    examples.replace(/^.*?(Includes|such as) /, '').replace(/\..*$/, '').split(', ').map((word) => [word, key] as const),
+  ))('finds "%s", which the page lists under %s', (word, key) => {
+    const r = checkAllergens(lines(`Ingredients: sugar, ${word}, salt.`), ALL);
+    expect(r.findings.map((f) => [f.key, f.terms, f.misreadOf])).toEqual([[key, [word], []]]);
+  });
+
+  it('shows names that are not always the allergen as amber, and egg albumin as red', () => {
+    const level = (text: string) => checkAllergens(lines(`Ingredients: sugar, ${text}, salt.`), ALL).findings[0]?.level;
+    expect([level('albumin'), level('arachis oil'), level('albumen'), level('durum'), level('egg albumin')]).toEqual(['amber', 'amber', 'red', 'red', 'red']);
+  });
+
+  it.each([
+    ['red', {
+      milk: ['lactalbumin', 'lactoglobulin', 'lactoferrin'], eggs: ['mayonnaise', 'ovalbumin', 'ovomucoid',
+      'livetin', 'vitellin'], fish: ['bonito', 'isinglass'], crustacean_shellfish: ['langoustine',
+      'crawfish'], tree_nuts: ['marzipan', 'gianduja', 'frangipane', 'pignoli'], peanuts: ['arachis', 'monkey nuts',
+      'goobers'], wheat: ['farina', 'farro'], soybeans: ['natto'], sesame: ['benne', 'gingelly', 'tahina'] }],
+    ['amber', {
+      milk: ['curds'], eggs: ['mayo', 'vegan mayonnaise', 'eggless mayonnaise'], fish: ['worcestershire sauce',
+      'caviar'], tree_nuts: ['praline'], peanuts: ['beer nuts'], wheat: ['matzo', 'matzah', 'matzoh',
+      'panko', 'udon'], soybeans: ['miso', 'textured vegetable protein'], sesame: ['halvah', 'halva', 'sesamol'] }],
+  ])('shows foods and proteins not named after their allergen as %s', (level, names) => {
+    const r = checkAllergens(lines(`Ingredients: ${Object.values(names).flat().join(', ')}.`), ALL);
+    expect(Object.fromEntries(r.findings.map((f) => [f.key, f.terms]))).toEqual(names);
+    expect(r.findings.filter((f) => f.level !== level || (level === 'red' && f.amberTerms.length > 0))).toEqual([]);
+  });
+
+  it.each([
+    ['custard', ['milk', 'eggs'], 'amber'], ['eggnog', ['milk', 'eggs'], 'red'],
+    ['nougat', ['eggs', 'tree_nuts'], 'amber'], ['pesto', ['milk', 'tree_nuts'], 'amber'],
+  ] as const)('warns about every allergen in %s, whichever one was chosen', (food, keys, level) => {
+    const text = lines(`Ingredients: sugar, ${food}, salt.`);
+    expect(checkAllergens(text, ALL).findings.map((f) => [f.key, f.level, f.terms])).toEqual(keys.map((key) => [key, level, [food]]));
+    for (const key of keys) expect(checkAllergens(text, [key]).findings).toMatchObject([{ key, level }]);
+  });
+
+  it('does not take custard apple for custard, or rice and corn farina for wheat', () => {
+    expect(checkAllergens(lines('Ingredients: custard apple, rice farina, corn farina, farina di riso, farina di mais.'), ALL).state).toBe('none-found');
+  });
+
+  it('shows egg-free kinds of mayonnaise as amber, not red', () => {
+    const r = checkAllergens(lines('Ingredients: egg-free mayonnaise, plant-based mayonnaise, vegan spicy mayo.'), ALL);
+    expect(r.findings.map((f) => [f.key, f.level])).toEqual([['eggs', 'amber']]);
   });
 
   it('only reports the chosen allergens', () => {

@@ -32,7 +32,9 @@
    "dairy_claim_review": "Dairy claim, not a milk ingredient: 'non-dairy' foods can contain caseinate (21 CFR 101.4(d)) and 'dairy-free' has no FDA definition; show amber, not red",
    "fish_roe_review": "OFF files this fish roe under eggs; confirm the intended mapping",
    "coconut_tree_nut_review": "Coconut declared as a tree nut ('Tree Nuts (Coconut)'). The FDA removed coconut from its tree nut list in January 2025 (guidance Edition 5); show amber with a coconut note, not red. Another tree nut named in the same text is still red",
-   "free_claim_review": "'X-free' claim (lactose-free, soy-free, gluten-free...), not an ingredient; show amber, not red. Real ingredients nearby still match"
+   "free_claim_review": "'X-free' claim (lactose-free, soy-free, gluten-free...), not an ingredient; show amber, not red. Real ingredients nearby still match",
+   "ambiguous_albumin_source": "Albumin with no stated source; usually egg white, but it can come from milk or blood. Show amber, not red. 'Egg albumin' is still red",
+   "usually_contains": "Usually made with or from this allergen, but not always (such as miso, panko or praline); show amber, not red"
   }
  },
  "terms": [
@@ -937,11 +939,32 @@
    "flags": []
   },
   {
+   "term": "curds",
+   "allergen": "milk",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "cured cheese",
    "allergen": "milk",
    "source": "OFF ingredients.txt",
    "off_id": "en:cured-cheese",
    "flags": []
+  },
+  {
+   "term": "custard",
+   "allergen": "milk",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ],
+   "also": [
+    "eggs"
+   ]
   },
   {
    "term": "dairy",
@@ -1883,6 +1906,27 @@
    "allergen": "milk",
    "source": "OFF ingredients.txt",
    "off_id": "en:knob-of-butter",
+   "flags": []
+  },
+  {
+   "term": "lactalbumin",
+   "allergen": "milk",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "lactoferrin",
+   "allergen": "milk",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "lactoglobulin",
+   "allergen": "milk",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -4278,6 +4322,22 @@
    "flags": []
   },
   {
+   "term": "albumen",
+   "allergen": "eggs",
+   "source": "hand-curated: common name missing from OFF",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "albumin",
+   "allergen": "eggs",
+   "source": "hand-curated: common name missing from OFF",
+   "off_id": null,
+   "flags": [
+    "ambiguous_albumin_source"
+   ]
+  },
+  {
    "term": "barn egg",
    "allergen": "eggs",
    "source": "OFF allergens.txt",
@@ -4539,6 +4599,34 @@
    ]
   },
   {
+   "term": "egg-free mayonnaise",
+   "allergen": "eggs",
+   "source": "hand-curated: egg-free claim on mayonnaise",
+   "off_id": null,
+   "flags": [
+    "free_claim_review"
+   ]
+  },
+  {
+   "term": "eggless mayonnaise",
+   "allergen": "eggs",
+   "source": "hand-curated: egg-free claim on mayonnaise",
+   "off_id": null,
+   "flags": [
+    "free_claim_review"
+   ]
+  },
+  {
+   "term": "eggnog",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [],
+   "also": [
+    "milk"
+   ]
+  },
+  {
    "term": "eggs",
    "allergen": "eggs",
    "source": "OFF allergens.txt; FDA",
@@ -4735,6 +4823,13 @@
    "flags": []
   },
   {
+   "term": "livetin",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "lumpfish egg",
    "allergen": "eggs",
    "source": "OFF ingredients.txt",
@@ -4778,11 +4873,39 @@
    "flags": []
   },
   {
+   "term": "mayo",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
+   "term": "mayonnaise",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "meringue",
    "allergen": "eggs",
    "source": "OFF ingredients.txt",
    "off_id": "en:meringue",
    "flags": []
+  },
+  {
+   "term": "nougat",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ],
+   "also": [
+    "tree_nuts"
+   ]
   },
   {
    "term": "omelet",
@@ -4813,6 +4936,20 @@
    "flags": []
   },
   {
+   "term": "ovalbumin",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "ovomucoid",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "pasteurised egg yolk",
    "allergen": "eggs",
    "source": "OFF ingredients.txt",
@@ -4839,6 +4976,15 @@
    "source": "OFF ingredients.txt",
    "off_id": "en:pasteurized-fresh-egg",
    "flags": []
+  },
+  {
+   "term": "plant-based mayonnaise",
+   "allergen": "eggs",
+   "source": "hand-curated: egg-free claim on mayonnaise",
+   "off_id": null,
+   "flags": [
+    "free_claim_review"
+   ]
   },
   {
    "term": "poached egg",
@@ -4920,6 +5066,22 @@
    "flags": [
     "fish_roe_review"
    ]
+  },
+  {
+   "term": "vegan mayonnaise",
+   "allergen": "eggs",
+   "source": "hand-curated: egg-free claim on mayonnaise",
+   "off_id": null,
+   "flags": [
+    "free_claim_review"
+   ]
+  },
+  {
+   "term": "vitellin",
+   "allergen": "eggs",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
   },
   {
    "term": "whole egg",
@@ -5244,6 +5406,13 @@
    "flags": []
   },
   {
+   "term": "bonito",
+   "allergen": "fish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "bonito flakes",
    "allergen": "fish",
    "source": "OFF ingredients.txt",
@@ -5337,6 +5506,15 @@
    "source": "OFF ingredients.txt",
    "off_id": "en:carp",
    "flags": []
+  },
+  {
+   "term": "caviar",
+   "allergen": "fish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
   },
   {
    "term": "chub mackerel",
@@ -5913,6 +6091,13 @@
    "allergen": "fish",
    "source": "OFF ingredients.txt",
    "off_id": "en:surimi",
+   "flags": []
+  },
+  {
+   "term": "isinglass",
+   "allergen": "fish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -7132,6 +7317,15 @@
    "flags": []
   },
   {
+   "term": "worcestershire sauce",
+   "allergen": "fish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "yellowfin sole",
    "allergen": "fish",
    "source": "OFF ingredients.txt",
@@ -7234,6 +7428,13 @@
    "allergen": "crustacean_shellfish",
    "source": "OFF ingredients.txt",
    "off_id": "en:grey-shrimp",
+   "flags": []
+  },
+  {
+   "term": "crawfish",
+   "allergen": "crustacean_shellfish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -7388,6 +7589,13 @@
    "allergen": "crustacean_shellfish",
    "source": "OFF ingredients.txt",
    "off_id": "en:spiny-lobster",
+   "flags": []
+  },
+  {
+   "term": "langoustine",
+   "allergen": "crustacean_shellfish",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -8018,10 +8226,24 @@
    "flags": []
   },
   {
+   "term": "frangipane",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "fresh walnut",
    "allergen": "tree_nuts",
    "source": "OFF ingredients.txt",
    "off_id": "en:fresh-walnut",
+   "flags": []
+  },
+  {
+   "term": "gianduja",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -8200,6 +8422,13 @@
    "flags": []
   },
   {
+   "term": "marzipan",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "natural whole almonds",
    "allergen": "tree_nuts",
    "source": "OFF ingredients.txt",
@@ -8311,6 +8540,18 @@
    "flags": []
   },
   {
+   "term": "pesto",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ],
+   "also": [
+    "milk"
+   ]
+  },
+  {
    "term": "pgi piedmont hazelnut",
    "allergen": "tree_nuts",
    "source": "OFF ingredients.txt",
@@ -8329,6 +8570,13 @@
    "allergen": "tree_nuts",
    "source": "OFF ingredients.txt",
    "off_id": "en:piedmont-hazelnut-paste",
+   "flags": []
+  },
+  {
+   "term": "pignoli",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -8456,6 +8704,15 @@
    "source": "OFF ingredients.txt",
    "off_id": "en:powdered-almonds",
    "flags": []
+  },
+  {
+   "term": "praline",
+   "allergen": "tree_nuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
   },
   {
    "term": "prepacked almond paste",
@@ -8678,11 +8935,27 @@
    "flags": []
   },
   {
+   "term": "arachis",
+   "allergen": "peanuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "arachis hypogaea",
    "allergen": "peanuts",
    "source": "OFF allergens.txt",
    "off_id": "en:peanuts",
    "flags": []
+  },
+  {
+   "term": "arachis oil",
+   "allergen": "peanuts",
+   "source": "hand-curated: common name missing from OFF",
+   "off_id": null,
+   "flags": [
+    "refined_oil_review"
+   ]
   },
   {
    "term": "argentinian peanut",
@@ -8697,6 +8970,15 @@
    "source": "OFF ingredients.txt",
    "off_id": "en:argentinian-peanuts",
    "flags": []
+  },
+  {
+   "term": "beer nuts",
+   "allergen": "peanuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
   },
   {
    "term": "caramelised peanut",
@@ -8717,6 +8999,13 @@
    "allergen": "peanuts",
    "source": "OFF ingredients.txt",
    "off_id": "en:defatted-peanut-flour",
+   "flags": []
+  },
+  {
+   "term": "goobers",
+   "allergen": "peanuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -8766,6 +9055,13 @@
    "allergen": "peanuts",
    "source": "OFF ingredients.txt",
    "off_id": "en:milled-roasted-peanut",
+   "flags": []
+  },
+  {
+   "term": "monkey nuts",
+   "allergen": "peanuts",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -9140,6 +9436,13 @@
    "flags": []
   },
   {
+   "term": "durum",
+   "allergen": "wheat",
+   "source": "hand-curated: common name missing from OFF",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "durum flour",
    "allergen": "wheat",
    "source": "OFF ingredients.txt",
@@ -9263,6 +9566,20 @@
    "allergen": "wheat",
    "source": "OFF ingredients.txt",
    "off_id": "en:fortified-wheat-flour",
+   "flags": []
+  },
+  {
+   "term": "farina",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "farro",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -9582,6 +9899,33 @@
    "flags": []
   },
   {
+   "term": "matzah",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
+   "term": "matzo",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
+   "term": "matzoh",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "modified wheat starch",
    "allergen": "wheat",
    "source": "OFF ingredients.txt",
@@ -9611,6 +9955,15 @@
    "off_id": "en:gluten",
    "flags": [
     "ambiguous_gluten_source"
+   ]
+  },
+  {
+   "term": "panko",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
    ]
   },
   {
@@ -10002,6 +10355,15 @@
    "source": "FDA (hand-curated): https://www.fda.gov/media/117410/download (C.9)",
    "off_id": null,
    "flags": []
+  },
+  {
+   "term": "udon",
+   "allergen": "wheat",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
   },
   {
    "term": "vital wheat gluten",
@@ -10884,10 +11246,26 @@
    "flags": []
   },
   {
+   "term": "miso",
+   "allergen": "soybeans",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "mukimame",
    "allergen": "soybeans",
    "source": "OFF ingredients.txt",
    "off_id": "en:mukimame",
+   "flags": []
+  },
+  {
+   "term": "natto",
+   "allergen": "soybeans",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -11427,6 +11805,15 @@
    "flags": []
   },
   {
+   "term": "textured vegetable protein",
+   "allergen": "soybeans",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "texturised soya protein",
    "allergen": "soybeans",
    "source": "OFF ingredients.txt",
@@ -11462,11 +11849,52 @@
    "flags": []
   },
   {
+   "term": "benne",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
    "term": "black sesame",
    "allergen": "sesame",
    "source": "OFF ingredients.txt",
    "off_id": "en:black-sesame",
    "flags": []
+  },
+  {
+   "term": "gingelly",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": []
+  },
+  {
+   "term": "gingelly oil",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "refined_oil_review"
+   ]
+  },
+  {
+   "term": "halva",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
+   "term": "halvah",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
   },
   {
    "term": "high-fat sesame flour",
@@ -11644,10 +12072,26 @@
    ]
   },
   {
+   "term": "sesamol",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
+   "flags": [
+    "usually_contains"
+   ]
+  },
+  {
    "term": "soy and sesame sauce",
    "allergen": "sesame",
    "source": "OFF ingredients.txt",
    "off_id": "en:soy-and-sesame-sauce",
+   "flags": []
+  },
+  {
+   "term": "tahina",
+   "allergen": "sesame",
+   "source": "hand-curated: food or protein not named after its allergen",
+   "off_id": null,
    "flags": []
   },
   {
@@ -12180,6 +12624,12 @@
    "source": "OFF ingredients.txt (excluded: celery (not FDA major))"
   },
   {
+   "term": "corn farina",
+   "off_id": null,
+   "masks": "farina",
+   "source": "hand-curated look-alike (review)"
+  },
+  {
    "term": "corn semolina",
    "off_id": "en:cornmeal",
    "masks": "semolina",
@@ -12195,6 +12645,12 @@
    "term": "cream of tartar",
    "off_id": null,
    "masks": "cream",
+   "source": "hand-curated look-alike (review)"
+  },
+  {
+   "term": "custard apple",
+   "off_id": null,
+   "masks": "custard",
    "source": "hand-curated look-alike (review)"
   },
   {
@@ -12298,6 +12754,18 @@
    "off_id": "en:european-oysters",
    "masks": "",
    "source": "OFF ingredients.txt (excluded: molluscs (not an FDA major allergen, guidance B.9))"
+  },
+  {
+   "term": "farina di mais",
+   "off_id": null,
+   "masks": "farina",
+   "source": "hand-curated look-alike (review)"
+  },
+  {
+   "term": "farina di riso",
+   "off_id": null,
+   "masks": "farina",
+   "source": "hand-curated look-alike (review)"
   },
   {
    "term": "fermented rye malt",
@@ -12898,6 +13366,12 @@
    "off_id": "en:octopus",
    "masks": "",
    "source": "OFF ingredients.txt (excluded: molluscs (not an FDA major allergen, guidance B.9))"
+  },
+  {
+   "term": "rice farina",
+   "off_id": null,
+   "masks": "farina",
+   "source": "hand-curated look-alike (review)"
   },
   {
    "term": "rice milk",
